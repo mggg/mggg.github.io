@@ -1,0 +1,1605 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weighted voting calculator | Data and Democracy Lab</title>
+<meta name="description" content="Find optimized voting weights for New York county boards of supervisors, using the ordinary or adaptive Banzhaf power index.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Fonts load without holding up the page: if the font host is slow or blocked, the page still works in fallback fonts. -->
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Lora:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@300;400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+html { font-size: 112.5%; }
+body { margin: 0; background: #fff; color: #444; font-family: "Source Sans 3", "Source Sans Pro", sans-serif; line-height: 1.5; min-height: 100vh; display: flex; flex-direction: column; }
+[hidden] { display: none !important; }
+a, a:visited { color: #006b9c; font-weight: 600; text-decoration: none; }
+a:hover, a:active { color: #004464; text-decoration: underline; }
+:focus-visible { outline: 3px solid #5dcaff; outline-offset: 2px; }
+h1, h2 { font-family: "Playfair Display", Georgia, serif; font-weight: 700; line-height: 1.25; margin: 0; }
+h1 { font-size: 2.6rem; }
+h2 { font-size: 1.65rem; }
+h1:focus { outline: none; }
+h3 { font-size: 1.15rem; line-height: 1.3; margin: 0 0 0.25rem; }
+p { margin: 0 0 1rem; }
+.lead { font-family: "Lora", Georgia, serif; font-size: 1.05rem; line-height: 1.7; max-width: 46rem; margin: 0.75rem 0 0; }
+.small { font-size: 0.9rem; }
+.muted { color: #666; }
+.caps { font-size: 0.83rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #666; }
+.wrap { width: 100%; max-width: 1160px; margin: 0 auto; padding-left: 24px; padding-right: 24px; }
+
+.site-header { background: #f9f9f9; box-shadow: 0 -10px 15px -18px rgba(0,0,0,0.4) inset; }
+.site-header .wrap { display: flex; flex-wrap: wrap; gap: 8px 32px; align-items: center; justify-content: space-between; padding-top: 10px; padding-bottom: 10px; }
+.site-header img { height: 48px; width: auto; display: block; }
+.site-nav { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.site-nav a, .site-nav button { min-height: 44px; padding: 0 16px; display: inline-flex; align-items: center; font: inherit; font-size: 0.9rem; font-weight: 400; text-transform: uppercase; letter-spacing: 0.1em; color: #006b9c; background: none; border: none; cursor: pointer; }
+.site-nav a:hover, .site-nav button:hover { background: #eee; text-decoration: none; }
+.site-title { font-weight: 300; text-transform: uppercase; letter-spacing: 0.4em; font-size: 1.05rem; color: #444; }
+main { flex: 1 0 auto; padding-top: 24px; padding-bottom: 72px; }
+.site-footer { background: #000; color: #0099cd; padding: 24px 0; font-size: 0.9rem; }
+
+.steps { list-style: none; margin: 0 0 18px; padding: 0; display: flex; flex-wrap: wrap; gap: 12px 36px; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.08em; color: #666; }
+.steps li { display: flex; }
+.steps button { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 8px 4px 0; background: none; border: none; border-radius: 0; font: inherit; text-transform: inherit; letter-spacing: inherit; color: #666; cursor: default; }
+.steps .num { width: 32px; height: 32px; border: 1px solid #666; display: inline-flex; align-items: center; justify-content: center; letter-spacing: 0; }
+.steps button:disabled { color: #666; }
+.steps button:not(:disabled) { color: #006b9c; cursor: pointer; }
+.steps button:not(:disabled) .num { border-color: #006b9c; }
+.steps button:not(:disabled):hover span:last-child { text-decoration: underline; }
+.steps li.current button { font-weight: 700; color: #444; cursor: default; }
+.steps li.current button:hover span:last-child { text-decoration: none; }
+.steps li.current .num { background: #444; color: #f9f9f9; border-color: #444; }
+.factnum { font-size: 1.5rem; font-weight: 700; margin: 0 0 0.75rem; }
+
+.card { background: #fff; border: 1px solid #004464; box-shadow: 0 4px 16px rgba(12,12,13,0.1); padding: 28px; }
+.card.tint { background: #f1f7fb; box-shadow: none; }
+.card + .card, .stack > * + * { margin-top: 24px; }
+.cols { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; margin-top: 28px; }
+.cols > .main { flex: 999 1 560px; min-width: 0; }
+.cols > .card { margin-top: 0; }
+.cols > .side { flex: 1 1 340px; min-width: 0; }
+.cols.stretch { align-items: stretch; }
+
+label.field, .fieldlabel { display: block; margin-bottom: 6px; }
+input[type=text], input[type=number], select, textarea { font: inherit; color: #444; background: #fff; border: 1px solid #666; border-radius: 0; height: 48px; padding: 0 12px; }
+textarea { height: auto; padding: 10px 12px; width: 100%; }
+select { width: 100%; max-width: 420px; }
+input[aria-invalid=true] { border: 2px solid #b00020; }
+.btn { min-height: 48px; padding: 6px 22px; font: inherit; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; border-radius: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; text-align: center; }
+.btn.primary { background: #006b9c; color: #fff; border: 1px solid #006b9c; }
+.btn.primary:hover { background: #004464; border-color: #004464; }
+.btn.secondary { background: #fff; color: #006b9c; border: 1px solid #004464; }
+.btn.secondary:hover { background: #f1f7fb; }
+.btn.big { min-height: 60px; font-size: 1.1rem; width: 100%; }
+.btn[disabled], .btn[aria-disabled=true] { background: #ddd; border-color: #aaa; color: #555; cursor: not-allowed; }
+.linkbtn { background: none; border: none; padding: 0 6px; min-height: 44px; font: inherit; font-weight: 600; color: #006b9c; cursor: pointer; }
+.linkbtn:hover { color: #004464; text-decoration: underline; }
+.btnrow { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.error { color: #b00020; font-weight: 600; margin: 12px 0 0; }
+.error:empty { display: none; }
+
+.bigtime { font-family: "Playfair Display", Georgia, serif; font-size: 2rem; line-height: 1.2; font-weight: 700; color: #004464; margin: 0 0 1rem; }
+.warn { border: 2px solid #8a5a00; background: #fff8e1; padding: 18px 20px; margin-top: 20px; }
+.warn strong { font-family: "Playfair Display", Georgia, serif; font-size: 1.2rem; display: block; margin-bottom: 4px; }
+
+table.t { width: 100%; border-collapse: separate; border-spacing: 0; }
+.t th, .t td { padding: 10px; border-bottom: 1px solid #ddd; font-weight: 400; text-align: left; }
+.t thead th { font-size: 0.83rem; font-weight: 600; line-height: 1.3; text-transform: uppercase; letter-spacing: 0.06em; color: #666; vertical-align: bottom; border-top: 1px solid #004464; border-bottom: 1px solid #004464; }
+.t tfoot th, .t tfoot td { font-weight: 700; border-bottom: none; border-top: 1px solid #004464; }
+.t tbody tr:last-child th, .t tbody tr:last-child td { border-bottom: none; }
+.t .r { text-align: right; }
+.t .strong { font-weight: 700; }
+.t.entry th, .t.entry td { padding: 3px 8px; }
+.t.entry thead th { padding: 10px 8px; }
+.t.entry tfoot th, .t.entry tfoot td { padding: 12px 8px; }
+.t.entry input { width: 100%; height: 44px; padding: 0 10px; }
+.t.entry input.num { text-align: right; }
+.scroll { overflow-x: auto; }
+
+fieldset { border: none; margin: 0; padding: 0; }
+legend { padding: 0; }
+.check { display: flex; gap: 12px; align-items: center; min-height: 44px; }
+.check.top { align-items: flex-start; padding: 8px 0; }
+.check input { width: 22px; height: 22px; flex: none; margin: 0; }
+.check.top input { margin-top: 3px; }
+.frac { display: flex; align-items: center; gap: 8px; margin: 4px 0 0 34px; }
+.frac input { width: 72px; text-align: center; }
+details summary { cursor: pointer; font-weight: 600; color: #006b9c; min-height: 44px; display: flex; align-items: center; }
+
+progress { display: block; width: 100%; height: 34px; border: 1px solid #004464; border-radius: 0; background: #e3eff7; overflow: hidden; appearance: none; -webkit-appearance: none; }
+progress::-webkit-progress-bar { background: #e3eff7; }
+progress::-webkit-progress-value { background: #006b9c; }
+progress::-moz-progress-bar { background: #006b9c; }
+.barhead { display: flex; flex-wrap: wrap; gap: 4px 24px; align-items: baseline; justify-content: space-between; margin-bottom: 10px; font-size: 1.15rem; font-weight: 700; }
+.votes { list-style: none; margin: 24px 0; padding: 0; border-top: 1px solid #004464; }
+.votes li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 12px 8px; border-bottom: 1px solid #ddd; }
+.votes li.working { background: #f1f7fb; font-weight: 700; }
+.votes li.waiting { color: #666; }
+.votes .name { flex: 1 1 200px; }
+.votes svg { flex: none; }
+dl.entered { margin: 0; display: grid; gap: 12px; }
+dl.entered dd { margin: 0; }
+
+.tabs { display: flex; flex-wrap: wrap; margin-bottom: 24px; }
+.tabs button { min-height: 52px; padding: 0 22px; border: 1px solid #004464; margin: 0 -1px -1px 0; border-radius: 0; background: #fff; color: #006b9c; font: inherit; text-transform: uppercase; letter-spacing: 0.08em; cursor: pointer; }
+.tabs button[aria-pressed=true] { background: #444; border-color: #444; color: #f9f9f9; font-weight: 700; position: relative; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-bottom: 16px; }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.sw { width: 18px; height: 18px; display: inline-block; }
+.scale { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 10px; font-size: 0.9rem; }
+.scale .bar { display: inline-flex; }
+.scale .bar i { width: 12px; height: 14px; display: block; }
+.plot svg { display: block; width: 100%; min-width: 640px; height: auto; }
+.records { border: 1px solid #ddd; background: #f9f9f9; padding: 22px 28px; margin-top: 24px; }
+.records p { margin: 0 0 0.5rem; }
+.records p:last-child { margin-bottom: 0; }
+
+dialog { border: 1px solid #004464; padding: 28px; width: min(640px, 92vw); max-height: 94vh; overflow: auto; color: #444; }
+.maprow { display: grid; grid-template-columns: 9.5rem 1fr; gap: 12px; align-items: center; margin-top: 8px; }
+.maprow label { font-weight: 600; }
+.maprow select { max-width: none; }
+#importSummary { margin: 14px 0 0; font-weight: 600; }
+#importSummary:empty { display: none; }
+dialog::backdrop { background: rgba(0,0,0,0.5); }
+#how { margin-top: 56px; border-top: 1px solid #ddd; padding-top: 32px; }
+#how p { max-width: 46rem; }
+#report { display: none; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- results overview ---------- */
+#step4 .lead { max-width: none; margin: 2px 0 12px; }
+.tabrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-bottom: 8px; }
+.tabrow .caps { margin: 0; }
+.tabrow .tabs { margin-bottom: 0; }
+.tabrow .tabs button { min-height: 44px; }
+.overview { display: grid; grid-template-columns: 330px minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+.tile { border: 1px solid #004464; background: #fff; box-shadow: 0 4px 16px rgba(12,12,13,0.1); padding: 10px 14px; min-width: 0; cursor: pointer; display: flex; flex-direction: column; }
+.tile:hover { background: #f1f7fb; }
+.tile.t-table { grid-row: 1 / span 2; }
+.tile.t-bars { grid-column: 2 / span 2; }
+.overview.two .tile.t-bars { grid-row: 1 / span 2; }
+.tilehead { margin: 0 0 6px; font-size: 1rem; line-height: 1.3; }
+.tilebtn { display: flex; width: 100%; gap: 10px; align-items: flex-start; justify-content: space-between; padding: 0; border: none; background: none; font: inherit; font-weight: 700; color: #004464; text-align: left; cursor: pointer; }
+.tilebtn svg { flex: none; margin-top: 3px; }
+.tile:hover .tilebtn { text-decoration: underline; }
+.tile svg.mini { display: block; width: 100%; height: auto; margin-top: auto; }
+.tile .legend { gap: 2px 14px; margin: 0 0 6px; font-size: 0.8rem; }
+.tile .legend span { gap: 5px; }
+.tile .sw { width: 11px; height: 11px; }
+table.minit { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 0.78rem; line-height: 1.2; }
+.minit th[scope=row] { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.minit thead th { white-space: nowrap; }
+.minit .r { width: 9.2em; }
+.minit th, .minit td { padding: 1px 4px; border-bottom: 1px solid #e6e6e6; font-weight: 400; text-align: left; }
+.minit thead th { font-size: 0.68rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #666; border-bottom: 1px solid #004464; padding-bottom: 3px; }
+.minit td.r, .minit th.r { text-align: right; }
+.minit td.r { font-weight: 700; }
+.minit tr.more td { border-bottom: none; padding-top: 5px; color: #006b9c; font-weight: 600; }
+@media (max-width: 900px) { .overview { grid-template-columns: minmax(0, 1fr); } .tile.t-table, .tile.t-bars, .overview.two .tile.t-bars { grid-row: auto; grid-column: auto; } }
+.cardtop { display: flex; flex-wrap: wrap; gap: 6px 24px; align-items: flex-start; justify-content: space-between; }
+.contract { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 2px; white-space: nowrap; }
+@media (max-width: 700px) { h1 { font-size: 2rem; } h2 { font-size: 1.4rem; } .card { padding: 20px; } .site-title { letter-spacing: 0.2em; } }
+@page { margin: 0.5in; }
+@media print {
+  body > *:not(#report) { display: none !important; }
+  body { background: #fff; }
+  #report { display: block; padding: 0; font-size: 9.8pt; line-height: 1.3; color: #000; }
+  #report p { margin: 0 0 3.5pt; }
+  #report a { color: #000; font-weight: 400; text-decoration: none; }
+  #report .rephead { display: flex; align-items: center; justify-content: space-between; border-bottom: 0.5pt solid #999; padding-bottom: 5pt; margin-bottom: 7pt; font-size: 9pt; }
+  #report .rephead img { height: 28pt; width: auto; display: block; }
+  #report h1 { font-size: 17pt; margin: 0 0 4pt; } #report h2 { font-size: 13pt; margin: 8pt 0 3pt; }
+  #report table { width: 100%; border-collapse: collapse; margin: 4pt 0 6pt; page-break-inside: auto; }
+  #report th, #report td { border-bottom: 0.5pt solid #999; padding: 1.8pt 5pt; text-align: left; font-size: 9pt; line-height: 1.24; }
+  #report .r { text-align: right; }
+  #report th:first-child, #report td:first-child { white-space: nowrap; }
+  #report tr { page-break-inside: avoid; }
+  #report section + section { page-break-before: always; }
+}
+
+</style>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a href="https://data-democracy.org"><img src="data:image/png;base64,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" alt="Data and Democracy Lab, The University of Chicago"></a>
+    <span class="site-title">Weighted voting calculator</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <ol class="steps" id="steps" aria-label="Steps">
+    <li data-step="1"><button type="button"><span class="num">1</span><span>Size</span></button></li>
+    <li data-step="2"><button type="button"><span class="num">2</span><span>Setup</span></button></li>
+    <li data-step="3"><button type="button"><span class="num">3</span><span>Calculation</span></button></li>
+    <li data-step="4"><button type="button"><span class="num">4</span><span>Results</span></button></li>
+  </ol>
+  <p class="sr" id="live" aria-live="polite"></p>
+
+  <!-- STEP 1 -->
+  <section id="step1" aria-labelledby="h1a">
+    <h1 id="h1a" tabindex="-1">Find optimized voting weights for county supervisors</h1>
+    <p class="lead">Pick your county and confirm its towns and populations. We optimize for voting weights that give every town a power index in line with its share of the population.</p>
+    <div class="cols stretch">
+      <div class="card main">
+        <h2>Which board is this?</h2>
+        <p style="margin-top:18px"><label class="caps field" for="county">County</label>
+          <select id="county"></select></p>
+        <p class="small muted" id="countyHelp" style="max-width:34rem"></p>
+        <div id="nsupShown"><span class="caps fieldlabel">Number of supervisors</span><p class="factnum" id="nsupFact"></p></div>
+        <p id="nsupAsk" hidden><label class="caps field" for="nsup">Number of supervisors</label>
+          <input type="number" id="nsup" min="2" max="80" step="1" inputmode="numeric" style="width:120px" aria-describedby="nsupHelp"></p>
+        <p class="small muted" id="nsupHelp"></p>
+        <button type="button" class="btn primary" id="toStep2">Continue to setup</button>
+        <p class="error" id="err1" role="alert"></p>
+      </div>
+      <div class="card tint side" aria-live="polite">
+        <h2 class="caps" style="font-family:inherit;color:#004464;margin-bottom:18px" id="estTitle">Time estimate</h2>
+        <p class="small muted" style="margin:0">Early stop available in</p>
+        <p class="bigtime" id="estUsable"></p>
+        <p class="small muted" style="margin:0">Full run in</p>
+        <p class="bigtime" id="estFull"></p>
+        <p class="small" style="margin:0">Approximate times for a recent run. Progress bar is shown. You can stop early and use the partial results.</p>
+        <div class="warn" id="estWarn" hidden><strong id="estWarnTitle"></strong><span id="estWarnText"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STEP 2 -->
+  <section id="step2" aria-labelledby="h1b" hidden>
+    <h1 id="h1b" tabindex="-1">Setup</h1>
+    <p class="lead"><span id="setupLead"></span> <button type="button" class="linkbtn" id="backTo1">Choose a different county</button></p>
+    <div class="cols">
+      <div class="card main">
+        <h2>Towns and populations</h2>
+        <p style="margin-top:8px">One row for each supervisor.</p>
+        <div class="scroll">
+          <table class="t entry" id="townTable" style="min-width:520px">
+            <thead><tr><th scope="col" style="width:8%">Row</th><th scope="col">Town, or city and ward(s)</th><th scope="col" class="r" style="width:20%">Population</th><th scope="col" class="r" style="width:13%">Share</th><th scope="col" class="r curcol" style="width:18%" hidden>Current votes</th><th scope="col" style="width:11%"><span class="sr">Remove</span></th></tr></thead>
+            <tbody id="townBody"></tbody>
+            <tfoot><tr><td></td><th scope="row" id="townCount">Total</th><td class="r" id="popTotal" style="padding-right:19px">0</td><td class="r">100%</td><td class="r curcol" id="curTotal" style="padding-right:19px" hidden></td><td></td></tr></tfoot>
+          </table>
+        </div>
+        <div class="btnrow" style="margin-top:14px">
+          <button type="button" class="btn secondary" id="addRow">Add a row</button>
+          <button type="button" class="btn secondary" id="pasteBtn">Paste from a spreadsheet</button>
+          <button type="button" class="btn secondary" id="uploadBtn">Upload a file</button>
+          <input type="file" id="fileInput" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden>
+          <button type="button" class="linkbtn" id="resetBtn">Reset to the original figures</button>
+        </div>
+        <label class="check" style="margin-top:12px"><input type="checkbox" id="checkMode"><span>Enter a set of weights and compute the supervisors&rsquo; power</span></label>
+      </div>
+      <div class="side stack">
+        <div class="card">
+          <fieldset>
+            <legend><h2>Voting quotas for issues facing your board</h2></legend>
+            <p style="margin:8px 0 12px" id="quotaHelp">You get a separate set of weights for each one you enter.</p>
+            <label class="check"><input type="checkbox" class="quota" data-num="1" data-den="2" checked><span>Simple majority (more than half)</span></label>
+            <label class="check"><input type="checkbox" class="quota" data-num="3" data-den="5" checked><span>Three-fifths (3/5)</span></label>
+            <label class="check"><input type="checkbox" class="quota" data-num="2" data-den="3" checked><span>Two-thirds (2/3)</span></label>
+            <label class="check"><input type="checkbox" class="quota" data-num="3" data-den="4" checked><span>Three-quarters (3/4)</span></label>
+            <label class="check"><input type="checkbox" id="customOn"><span>Another fraction</span></label>
+            <div class="frac" id="customFrac" hidden>
+              <input type="number" id="customNum" min="1" max="99" value="4" aria-label="Fraction, top number"><span aria-hidden="true">/</span><input type="number" id="customDen" min="2" max="100" value="5" aria-label="Fraction, bottom number">
+            </div>
+          </fieldset>
+        </div>
+        <div class="card">
+          <h2>Options</h2>
+          <fieldset style="margin-bottom:22px">
+            <legend class="caps">How voting is modeled</legend>
+            <label class="check top"><input type="radio" name="method" value="adaptive" checked><span><strong>Adaptive</strong> (recommended)<br><span class="small muted">Propensity equals quota</span></span></label>
+            <label class="check top"><input type="radio" name="method" value="ordinary"><span><strong>Ordinary</strong><br><span class="small muted">Propensity 1/2</span></span></label>
+          </fieldset>
+          <fieldset id="totalField">
+            <legend class="caps">Total vote weight</legend>
+            <label class="check"><input type="radio" name="total" value="100000" checked><span>100,000 (most accurate)</span></label>
+            <label class="check"><input type="radio" name="total" value="10000"><span>10,000 (smaller numbers, less accurate)</span></label>
+          </fieldset>
+          <details id="advanced" style="margin-top:12px">
+            <summary>Repeat an earlier run</summary>
+            <p class="small" style="margin:6px 0"><label for="refnum">Reference number from an earlier report. Leave blank for a new run.</label></p>
+            <input type="number" id="refnum" min="1" max="999999" style="width:160px">
+          </details>
+          <p style="margin:6px 0 0"><a href="#how" id="whichLink">About the methods</a></p>
+        </div>
+        <div class="card tint">
+          <button type="button" class="btn primary big" id="calcBtn">Calculate weights</button>
+          <p class="small" style="margin:14px 0 0" id="calcNote"></p>
+          <p class="error" id="err2" role="alert"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STEP 3 -->
+  <section id="step3" aria-labelledby="h1c" hidden>
+    <div class="cols" style="margin-top:0">
+      <div class="card main">
+        <h1 id="h1c" tabindex="-1" style="font-size:2.2rem">Calculating your weights</h1>
+        <p class="lead" style="margin-bottom:24px" id="runLead">Keep this tab open.</p>
+        <div class="barhead"><label for="bar" id="barLabel">Progress</label><span id="barPct">0%</span></div>
+        <progress id="bar" value="0" max="100">0%</progress>
+        <p style="margin:10px 0 0" id="timeLeft">&nbsp;</p>
+        <p class="small muted" style="margin:6px 0 0" id="localNote" hidden>This browser is not allowing calculation in the background here, so the page is doing the work itself. It takes longer, and the page may be slow to respond until it finishes.</p>
+        <ul class="votes" id="voteList"></ul>
+        <div class="card tint" style="padding:18px 20px;margin-bottom:24px">
+          <h2 class="caps" style="font-family:inherit;color:#004464;margin-bottom:4px" id="mmTitle">Discrepancy so far</h2>
+          <p style="margin:0" id="mmText">&nbsp;</p>
+        </div>
+        <div class="btnrow">
+          <button type="button" class="btn primary" id="useNow" disabled>Use current results (before run completes)</button>
+          <button type="button" class="btn secondary" id="stopBack">Stop and go back</button>
+        </div>
+        <p class="small muted" style="margin:16px 0 0" id="useNote">You can use the best weights found once each selected threshold reaches its first stopping point.</p>
+      </div>
+      <aside class="card side">
+        <h2 style="font-size:1.45rem;margin-bottom:14px">What you entered</h2>
+        <dl class="entered" id="entered"></dl>
+        <h2 style="font-size:1.2rem;margin:28px 0 6px">What is it doing?</h2>
+        <p class="small" style="margin:0">It tries thousands of slightly different sets of votes, measures each town's voting power every time, and keeps the set that matches the populations best.</p>
+      </aside>
+    </div>
+    <div class="card" style="margin-top:24px">
+      <h2 id="liveTitle" style="margin-bottom:12px">Run in progress</h2>
+      <p id="livePickRow"><label class="caps" for="livePick" style="margin-right:8px">Show the run for</label><select id="livePick" style="width:auto;min-width:240px"></select></p>
+      <div id="livePlots"></div>
+    </div>
+  </section>
+
+  <!-- STEP 4 -->
+  <section id="step4" aria-labelledby="h1d" hidden>
+    <h1 id="h1d" tabindex="-1">Optimized voting weights</h1>
+    <p class="lead" id="resLead"></p>
+    <div class="warn" id="staleNote" style="margin:0 0 16px" hidden><strong>These results are for the earlier inputs</strong>You have changed the towns or settings since they were calculated. Calculate again to update them.</div>
+    <div class="tabrow">
+      <p class="caps" id="pick">Show the weights for</p>
+      <div class="tabs" id="tabs" role="group" aria-labelledby="pick"></div>
+    </div>
+    <div id="resultBody"></div>
+    <div class="btnrow" style="margin-top:24px">
+      <button type="button" class="btn primary" id="printBtn">Print or save as PDF</button>
+      <button type="button" class="btn secondary" id="csvBtn">Download as a spreadsheet</button>
+      <button type="button" class="linkbtn" id="backTo2">Change setup</button>
+    </div>
+  </section>
+
+  <section id="how" aria-labelledby="howH">
+    <h2 id="howH">How it works</h2>
+    <p style="margin-top:12px">More than a dozen counties in New York State use a Board of Supervisors structure, where towns and cities (or sometimes combinations of city wards) make up the areas represented by a supervisor. In order to respect One Person, One Vote, we compute weights for each supervisor at each voting threshold. These weights are optimized so that the Banzhaf power index (each supervisor's share of decisive instances) is proportional to the number of people they represent.</p>
+    <p>This website is designed to give heuristically optimal weights very quickly using a transparent algorithm. It is set up to be replicable: a completed run with the same towns, settings and reference number gives the same weights. Calculation is done locally (on your own computer, not on our servers).</p>
+    <p id="moreLinks" hidden><a id="infoLink" hidden>Info sheet with more details</a><span id="linkSep" hidden> &middot; </span><a id="articleLink" hidden>Read the article</a></p>
+  </section>
+</main>
+
+<footer class="site-footer"><div class="wrap">&copy; 2026 Data and Democracy Lab</div></footer>
+
+<dialog id="pasteDialog" aria-labelledby="pasteH">
+  <h2 id="pasteH">Paste from a spreadsheet</h2>
+  <p style="margin-top:10px"><label for="pasteArea">Paste one supervisor per row. Use two columns for name and population, or three if you also have the votes your board uses now. This replaces the rows in the table.</label></p>
+  <textarea id="pasteArea" rows="9" spellcheck="false"></textarea>
+  <label class="check" style="margin-top:6px"><input type="checkbox" id="skipHeader"><span>The first row is column headings</span></label>
+  <fieldset id="mapping" hidden>
+    <legend class="caps" style="margin-top:10px">Which column is which?</legend>
+    <div class="maprow"><label for="nameCol">Name</label><select id="nameCol"></select></div>
+    <div class="maprow"><label for="popCol">Population</label><select id="popCol"></select></div>
+    <div class="maprow"><label for="voteCol">Current votes</label><select id="voteCol"></select></div>
+  </fieldset>
+  <p id="importSummary" aria-live="polite"></p>
+  <p class="error" id="pasteErr" role="alert"></p>
+  <div class="btnrow" style="margin-top:16px"><button type="button" class="btn primary" id="pasteOk">Use these rows</button><button type="button" class="btn secondary" id="pasteCancel">Cancel</button></div>
+</dialog>
+
+<section id="report" aria-hidden="true"></section>
+
+<script id="engine">
+/* Weighted voting calculator: calculation engine.
+   Runs inside a Web Worker, or in the page itself where workers are not allowed. Everything here is plain arithmetic, so a completed run with the
+   same inputs and the same reference number gives the same weights. */
+'use strict';
+
+/* ---------- seeded random numbers (mulberry32) ---------- */
+function makeRandom(seed) {
+  var a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) | 0;
+    var t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* ---------- passing rule ----------
+   A coalition with total weight S loses when S <= losingMax and wins otherwise.
+   atLeast = false: wins with strictly more than num/den of the total (simple majority).
+   atLeast = true : wins with at least num/den of the total (supermajorities). */
+function losingMax(W, num, den, atLeast) {
+  var x = (num * W) / den;
+  return atLeast ? Math.ceil(x) - 1 : Math.floor(x);
+}
+
+/* ---------- largest-remainder rounding of populations to W whole votes ---------- */
+function hamilton(pop, W) {
+  var n = pop.length, total = 0, i;
+  for (i = 0; i < n; i++) total += pop[i];
+  var out = new Int32Array(n), frac = new Float64Array(n), used = 0;
+  for (i = 0; i < n; i++) {
+    var x = pop[i] / total * W;
+    out[i] = Math.floor(x); frac[i] = x - out[i]; used += out[i];
+  }
+  var left = W - used;
+  while (left > 0) {
+    var b = 0;
+    for (i = 1; i < n; i++) if (frac[i] > frac[b]) b = i;
+    out[b]++; frac[b] = -1; left--;
+  }
+  for (i = 0; i < n; i++) {           // every supervisor keeps at least one vote
+    if (out[i] < 1) {
+      var big = 0;
+      for (var j = 1; j < n; j++) if (out[j] > out[big]) big = j;
+      out[big] -= 1 - out[i]; out[i] = 1;
+    }
+  }
+  return out;
+}
+
+/* ---------- power evaluator 1: meet in the middle ----------
+   Exact p-propensity Banzhaf shares. Towns are split into two halves; each half's
+   subset sums are kept sorted, and a town's pivot probability is read off by
+   sweeping one sorted list against the other. Cost grows like n * 2^(n/2). */
+function makeMeetInMiddle(n) {
+  var ia = [], ib = [], i;
+  for (i = 0; i < n; i++) (i % 2 === 0 ? ia : ib).push(i);
+  var cap = (1 << Math.max(ia.length, ib.length)) + 2;
+  var BIG = 1 << 30;
+  var sA = new Int32Array(cap), pA = new Float64Array(cap), cA = new Float64Array(cap + 1);
+  var sB = new Int32Array(cap), pB = new Float64Array(cap), cB = new Float64Array(cap + 1);
+  var sL = new Int32Array(cap), pL = new Float64Array(cap);
+  var sT = new Int32Array(cap), pT = new Float64Array(cap);
+
+  function build(w, idx, skip, p, outS, outP) {
+    var q = 1 - p, len = 1, curS = outS, curP = outP, nxS = sT, nxP = pT, tS, tP;
+    curS[0] = 0; curP[0] = 1;
+    for (var t = 0; t < idx.length; t++) {
+      var e = idx[t];
+      if (e === skip) continue;
+      var x = w[e], a = 0, b = 0, n2 = 2 * len;
+      curS[len] = BIG;
+      for (var c = 0; c < n2; c++) {
+        var sa = curS[a], sb = curS[b] + x;
+        if (sa <= sb) { nxS[c] = sa; nxP[c] = curP[a] * q; a++; }
+        else { nxS[c] = sb; nxP[c] = curP[b] * p; b++; }
+      }
+      len = n2;
+      tS = curS; curS = nxS; nxS = tS; tP = curP; curP = nxP; nxP = tP;
+    }
+    if (curS !== outS) { outS.set(curS.subarray(0, len)); outP.set(curP.subarray(0, len)); }
+    return len;
+  }
+  function scan(nl, Rs, cum, nr, Tf, wi) {
+    var hp = nr, lp = nr, acc = 0;
+    for (var a = 0; a < nl; a++) {
+      var hi = Tf - sL[a], lo = hi - wi;
+      while (hp > 0 && Rs[hp - 1] > hi) hp--;
+      while (lp > 0 && Rs[lp - 1] > lo) lp--;
+      acc += pL[a] * (cum[hp] - cum[lp]);
+    }
+    return acc;
+  }
+  return function (w, Tf, p, beta) {
+    var la = build(w, ia, -1, p, sA, pA), lb = build(w, ib, -1, p, sB, pB), k, t, nl, sum = 0;
+    cA[0] = 0; for (k = 0; k < la; k++) cA[k + 1] = cA[k] + pA[k];
+    cB[0] = 0; for (k = 0; k < lb; k++) cB[k + 1] = cB[k] + pB[k];
+    for (t = 0; t < ia.length; t++) { k = ia[t]; nl = build(w, ia, k, p, sL, pL); beta[k] = scan(nl, sB, cB, lb, Tf, w[k]); }
+    for (t = 0; t < ib.length; t++) { k = ib[t]; nl = build(w, ib, k, p, sL, pL); beta[k] = scan(nl, sA, cA, la, Tf, w[k]); }
+    for (k = 0; k < n; k++) sum += beta[k];
+    for (k = 0; k < n; k++) beta[k] /= sum;
+  };
+}
+
+/* ---------- power evaluator 2: dynamic program over whole votes ----------
+   Same quantity, computed from the distribution of the total YES weight.
+   Cost grows like n * W, so it is the better choice for large boards. */
+function makeDynamicProgram(n, W) {
+  var W1 = W + 1;
+  var suf = new Float64Array(n * W1), pre = new Float64Array(W1), cum = new Float64Array(W1 + 1), tail = new Float64Array(W1 + 1);
+  return function (w, Tf, p, beta) {
+    var q = 1 - p, i, s, x, src, dst, maxS, sum = 0;
+    suf.fill(0, (n - 1) * W1, n * W1); suf[(n - 1) * W1] = 1; maxS = 0;
+    var sufMax = new Int32Array(n); sufMax[n - 1] = 0;
+    for (i = n - 2; i >= 0; i--) {                 // suf[i] = distribution of towns i+1 .. n-1
+      src = (i + 1) * W1; dst = i * W1; x = w[i + 1];
+      var top = Math.min(W, maxS + x);
+      for (s = 0; s <= top; s++) suf[dst + s] = (s <= maxS ? suf[src + s] * q : 0) + (s >= x && s - x <= maxS ? suf[src + s - x] * p : 0);
+      for (s = top + 1; s <= W; s++) suf[dst + s] = 0;
+      maxS = top; sufMax[i] = top;
+    }
+    pre.fill(0); pre[0] = 1; var preMax = 0;
+    for (i = 0; i < n; i++) {
+      src = i * W1; cum[0] = 0;
+      var sm = sufMax[i];
+      for (s = 0; s <= sm; s++) cum[s + 1] = cum[s] + suf[src + s];
+      tail[sm + 1] = 0;
+      for (s = sm; s >= 0; s--) tail[s] = tail[s + 1] + suf[src + s];
+      var wi = w[i], acc = 0, aTop = Math.min(preMax, Tf);
+      for (var a = 0; a <= aTop; a++) {
+        var pa = pre[a];
+        if (pa === 0) continue;
+        var hi = Tf - a, lo = hi - wi;
+        var left = lo < 0 ? 0 : lo + 1, right = (hi > sm ? sm : hi) + 1;
+        if (left >= right) continue;
+        // Probability that the other towns' total lands in the window, taken from whichever side
+        // has the smaller running total, so a tiny probability is never found by subtracting two
+        // numbers close to 1 (that lost accuracy for the ordinary index on very large boards).
+        acc += pa * (cum[right] <= tail[left] ? cum[right] - cum[left] : tail[left] - tail[right]);
+      }
+      beta[i] = acc; sum += acc;
+      var nt = Math.min(W, preMax + wi);            // add town i to the prefix distribution
+      for (s = nt; s >= 0; s--) pre[s] = (s <= preMax ? pre[s] * q : 0) + (s >= wi && s - wi <= preMax ? pre[s - wi] * p : 0);
+      preMax = nt;
+    }
+    for (i = 0; i < n; i++) beta[i] /= sum;
+  };
+}
+
+function evaluatorCosts(n, W) {
+  return { mitm: n * 3 * Math.pow(2, Math.ceil(n / 2)), dp: n * W * 2.5 };
+}
+function makeEvaluator(n, W, force) {
+  var c = evaluatorCosts(n, W);
+  var method = force || (n <= 40 && c.mitm <= c.dp ? 'mitm' : 'dp');
+  return { method: method, run: method === 'mitm' ? makeMeetInMiddle(n) : makeDynamicProgram(n, W) };
+}
+
+function discrepancy(beta, m) {
+  var d = 0;
+  for (var i = 0; i < m.length; i++) d += Math.abs(m[i] - beta[i]);
+  return d;
+}
+
+/* ---------- the search ----------
+   A Markov chain on whole-vote weights. Each step picks a town with probability
+   proportional to its power error, moves votes between it and a town whose error has
+   the opposite sign, by an amount proportional to the error, and always accepts the
+   move. The best weights seen are kept; after 1,000 steps without a new best the
+   chain restarts from the best. */
+function Chain(cfg) {
+  var n = cfg.pop.length, total = 0, i;
+  for (i = 0; i < n; i++) total += cfg.pop[i];
+  this.n = n; this.W = cfg.W; this.p = cfg.p;
+  this.m = new Float64Array(n);
+  for (i = 0; i < n; i++) this.m[i] = cfg.pop[i] / total;
+  this.Tf = losingMax(cfg.W, cfg.num, cfg.den, cfg.atLeast);
+  this.rand = makeRandom(cfg.seed);
+  this.ev = makeEvaluator(n, cfg.W, cfg.method);
+  this.cur = cfg.start ? Int32Array.from(cfg.start) : hamilton(cfg.pop, cfg.W);
+  this.beta = new Float64Array(n); this.nb = new Float64Array(n);
+  this.e = new Float64Array(n); this.pos = new Float64Array(n); this.neg = new Float64Array(n);
+  this.ev.run(this.cur, this.Tf, this.p, this.beta);
+  this.dcur = discrepancy(this.beta, this.m);
+  this.best = Int32Array.from(this.cur); this.bd = this.dcur;
+  this.stall = 0; this.step = 0;
+}
+Chain.prototype.sample = function (arr) {
+  var n = this.n, tot = 0, i;
+  for (i = 0; i < n; i++) tot += arr[i];
+  if (!(tot > 0)) return n - 1;
+  var r = this.rand() * tot, c = 0;
+  for (i = 0; i < n; i++) { c += arr[i]; if (r < c) return i; }
+  return n - 1;
+};
+Chain.prototype.other = function (a) {
+  var j;
+  do { j = Math.floor(this.rand() * this.n); } while (j === a);
+  return j;
+};
+Chain.prototype.advance = function (steps) {
+  var n = this.n, m = this.m, W = this.W, cur = this.cur, e = this.e, pos = this.pos, neg = this.neg, i, t;
+  for (t = 0; t < steps; t++) {
+    this.step++; this.stall++;
+    var beta = this.beta, tp = 0, tn = 0;
+    for (i = 0; i < n; i++) {
+      var g = m[i] - beta[i];
+      e[i] = Math.abs(g); pos[i] = g > 0 ? g : 0; neg[i] = g < 0 ? -g : 0;
+    }
+    var a = this.sample(e), ga = m[a] - beta[a], rec, don;
+    if (ga > 0) {
+      rec = a; neg[a] = 0;
+      for (i = 0; i < n; i++) tn += neg[i];
+      don = tn > 0 ? this.sample(neg) : this.other(a);
+    } else {
+      don = a; pos[a] = 0;
+      for (i = 0; i < n; i++) tp += pos[i];
+      rec = tp > 0 ? this.sample(pos) : this.other(a);
+    }
+    var k = Math.round(Math.min(e[a] * W, cur[a]) * 0.1 * this.rand());
+    if (k < 1) k = 1;
+    if (rec === don || cur[don] - k < 1) continue;
+    cur[rec] += k; cur[don] -= k;
+    this.ev.run(cur, this.Tf, this.p, this.nb);
+    var sw = this.beta; this.beta = this.nb; this.nb = sw;
+    this.dcur = discrepancy(this.beta, m);
+    if (this.bd - this.dcur > 1e-12) { this.bd = this.dcur; this.best.set(cur); this.stall = 0; }
+    if (this.stall >= 1000) {
+      cur.set(this.best);
+      this.ev.run(cur, this.Tf, this.p, this.beta);
+      this.dcur = discrepancy(this.beta, m);
+      this.stall = 0;
+    }
+  }
+};
+
+/* Power shares for a given set of weights, with an independent second calculation. */
+function powersFor(weights, W, Tf, p) {
+  var n = weights.length, w = Int32Array.from(weights);
+  var first = makeEvaluator(n, W), beta = new Float64Array(n);
+  first.run(w, Tf, p, beta);
+  var otherName = first.method === 'mitm' ? 'dp' : 'mitm', check = null;
+  if (otherName === 'dp' ? n * (W + 1) <= 6e6 : n <= 30) {
+    var second = makeEvaluator(n, W, otherName), b2 = new Float64Array(n), worst = 0;
+    second.run(w, Tf, p, b2);
+    for (var i = 0; i < n; i++) worst = Math.max(worst, Math.abs(beta[i] - b2[i]));
+    check = worst;
+  }
+  if (!beta.every(function (x) { return Number.isFinite(x) && x >= 0; }) || (check !== null && !(check < 1e-9))) {
+    throw new Error('The voting powers failed numerical verification. A report could not be produced.');
+  }
+  return { beta: Array.from(beta), method: first.method, check: check };
+}
+
+/* ---------- messages ----------
+   The same handler serves a Web Worker (the normal case) and, where a browser will not start a
+   worker, the page itself. post(message) sends a reply; fail(error) reports a failure. */
+function makeServer(post, fail) {
+  var job = null;
+  return function (msg) {
+    try {
+      if (msg.type === 'ping') {
+        post({ type: 'ready', id: msg.id });
+      } else if (msg.type === 'calibrate') {
+        var n = msg.pop.length, W = msg.W;
+        var evl = makeEvaluator(n, W), w = hamilton(msg.pop, W), beta = new Float64Array(n);
+        var Tf = losingMax(W, 2, 3, true), r, t0, reps = 0;
+        var nudge = function () { if (n > 1) { var a = reps % n, b = (reps + 1) % n; if (w[a] > 1) { w[a]--; w[b]++; } } };
+        // warm up first so the timing is not thrown off by the browser still optimising the code
+        t0 = performance.now(); r = 0;
+        do { nudge(); evl.run(w, Tf, 2 / 3, beta); reps++; r++; } while ((r < 5 || performance.now() - t0 < 150) && performance.now() - t0 < 2500);
+        t0 = performance.now(); reps = 0;
+        do { nudge(); evl.run(w, Tf, 2 / 3, beta); reps++; } while ((reps < 4 || performance.now() - t0 < 150) && reps < 400 && performance.now() - t0 < 2500);
+        post({ type: 'calibrated', id: msg.id, ms: (performance.now() - t0) / reps, method: evl.method });
+      } else if (msg.type === 'powers') {
+        var TfP = losingMax(msg.W, msg.num, msg.den, msg.atLeast);
+        var res = powersFor(msg.weights, msg.W, TfP, msg.p);
+        post({ type: 'powers', id: msg.id, beta: res.beta, check: res.check, method: res.method, Tf: TfP });
+      } else if (msg.type === 'run') {
+        post({ type: 'ready', id: msg.id });
+        var j = job = { cfg: msg, chain: new Chain(msg), stopped: false, killed: false, chunk: 20, pending: [], lastPost: 0, nextTrace: 0 };
+        var slice = msg.slice || 40;                // milliseconds of work before giving other tasks a turn
+        var record = function () {
+          j.pending.push({ step: j.chain.step, cur: j.chain.dcur, best: j.chain.bd, w: Array.from(j.chain.cur) });
+        };
+        record(); j.nextTrace = msg.traceEvery;
+        var finish = function (early) {
+          var ch = j.chain, out = powersFor(ch.best, ch.W, ch.Tf, ch.p);
+          post({ type: 'done', id: msg.id, early: early, steps: ch.step, weights: Array.from(ch.best), beta: out.beta,
+            disc: discrepancy(out.beta, ch.m), check: out.check, method: out.method, Tf: ch.Tf, trace: j.pending });
+          if (job === j) job = null;
+        };
+        var tick = function () {
+          try {
+            if (j.killed) return;
+            if (j.stopped) return finish(true);
+            var ch = j.chain, t1 = performance.now(), left = msg.budget - ch.step;
+            while (left > 0 && performance.now() - t1 < slice) {
+              var k = Math.min(j.chunk, left, j.nextTrace - ch.step);
+              if (k < 1) k = 1;
+              ch.advance(k); left = msg.budget - ch.step;
+              if (ch.step >= j.nextTrace) { record(); j.nextTrace += msg.traceEvery; }
+            }
+            var now = performance.now();
+            if (now - j.lastPost > 120 || left <= 0) {
+              post({ type: 'progress', id: msg.id, step: ch.step, best: ch.bd, cur: ch.dcur, trace: j.pending });
+              j.pending = []; j.lastPost = now;
+            }
+            if (left <= 0) return finish(false);
+            setTimeout(tick, 0);
+          } catch (e) { fail(e); }
+        };
+        setTimeout(tick, 0);
+      } else if (msg.type === 'stop') {
+        if (job) job.stopped = true;
+      } else if (msg.type === 'kill') {
+        if (job) { job.killed = true; job = null; }
+      }
+    } catch (e) { fail(e); }
+  };
+}
+var IN_WORKER = typeof WorkerGlobalScope !== 'undefined' && typeof self !== 'undefined' && self instanceof WorkerGlobalScope;
+if (IN_WORKER) {
+  var serve = makeServer(function (m) { self.postMessage(m); }, function (e) { setTimeout(function () { throw e; }, 0); });
+  self.onmessage = function (ev) { serve(ev.data); };
+}
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { makeRandom: makeRandom, losingMax: losingMax, hamilton: hamilton, makeEvaluator: makeEvaluator,
+    discrepancy: discrepancy, Chain: Chain, powersFor: powersFor, evaluatorCosts: evaluatorCosts, makeServer: makeServer };
+}
+
+</script>
+<script>
+(function () {
+'use strict';
+
+/* ---------- data: boards that are filled in for you ---------- */
+var COUNTIES = {
+  'Ontario County': [
+    ['Town of South Bristol', 1641], ['Town of Canadice', 1668], ['Town of Bristol', 2284], ['Town of Naples', 2403],
+    ['Town of Seneca', 2644], ['Town of West Bloomfield', 2740], ['Town of Richmond', 3360], ['Town of Geneva', 3473],
+    ['Town of East Bloomfield', 3640], ['City of Geneva, wards 5 and 6', 3679], ['City of Geneva, wards 3 and 4', 3921],
+    ['Town of Hopewell', 3931], ['Town of Gorham', 4106], ['City of Canandaigua, wards 2 and 3', 5140],
+    ['City of Geneva, wards 1 and 2', 5210], ['City of Canandaigua, wards 1 and 4', 5436], ['Town of Phelps', 6637],
+    ['Town of Manchester', 9404], ['Town of Canandaigua', 11109], ['Town of Farmington', 14170], ['Town of Victor', 15860]
+  ],
+  'Livingston County': [
+    ['Ossian', 725], ['Portage', 765], ['West Sparta', 1157], ['Groveland', 1464], ['Sparta', 1583], ['Leicester', 2087],
+    ['Springwater', 2292], ['Conesus', 2322], ['Nunda', 2695], ['York', 3187], ['Lima', 4156], ['Caledonia', 4158],
+    ['Mount Morris', 4452], ['North Dansville', 5341], ['Avon', 6945], ['Livonia', 7508], ['Geneseo', 10242]
+  ]
+};
+var SOURCES = { 'Ontario County': 'adjusted population totals', 'Livingston County': 'the CGR Report' };
+var OTHER = 'Another board (not listed)';
+
+/* ---------- links shown under "How it works": paste each address between the quotes; an empty one stays hidden ---------- */
+var LINKS = { infoSheet: 'https://data-democracy.org/voteweightmethods', article: '' };
+
+/* ---------- time per search step, in milliseconds, by number of supervisors (position 21 = a board of 21) ----------
+   Measured once in Chrome on a two-core test machine, for totals of 100,000 and 10,000 votes.
+   To rescale for faster or slower hardware, change SPEED (2 = twice as fast as the test machine). */
+var SPEED = 1;
+var STEP_MS = {
+  100000: [0,0,0.0005,0.0005,0.00075,0.001,0.001,0.00275,0.0025,0.00325,0.00375,0.00625,0.009,0.0138,0.0185,0.03,0.0433,0.0762,0.133,0.254,0.392,0.654,0.898,1.48,1.89,2.92,4.05,6.27,9.5,13.6,18.1,27.4,38.5,24.4,26,28.1,27.1,28.3,28,28.8,30.8,30.7,31.7,32,32.5,33.4,34,35.1,36.8,36.7,37.3,38,39.1,39.9,40.9,42.8,41.5,43.1,44.4,45.1,45.2,47.6,50.7,48,48.4,50.1,49.6,54.1,50.3,53.7,52.4,61.6,56.3,54.9,55.8,63.5,57,58.6,58.6,62.6,63.1],
+  10000: [0,0,0.0005,0.00075,0.001,0.0015,0.0015,0.00175,0.003,0.0035,0.004,0.00675,0.009,0.0155,0.0203,0.0305,0.049,0.111,0.173,0.282,0.399,0.716,1.2,1.82,2.63,3.06,4.32,1.92,1.99,2.17,2.13,2.23,2.26,2.47,2.52,2.69,2.56,2.62,3.35,2.73,2.92,2.96,3.07,4.21,3.85,3.16,3.35,4.22,3.39,3.52,3.5,3.6,3.65,3.71,3.79,3.88,3.93,4.08,4.15,4.33,4.42,4.31,4.42,4.59,4.7,4.67,4.71,4.77,4.79,4.89,5.04,5.07,5.13,5.25,5.38,7.46,7.9,6.29,5.54,5.7,5.72]
+};
+var STEPS_PER_TOWN = 1000, USABLE_PER_TOWN = 150;   // search length per vote, in steps
+
+/* ---------- small helpers ---------- */
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
+function pct(x, d) { return (x * 100).toFixed(d === undefined ? 2 : d) + '%'; }
+function parseCount(s) { var t = String(s).replace(/[,\s]/g, ''); return /^\d+$/.test(t) ? parseInt(t, 10) : NaN; }
+function about(sec) {
+  if (sec < 8) return 'a few seconds';
+  if (sec < 53) return 'about ' + Math.max(10, Math.round(sec / 5) * 5) + ' seconds';
+  if (sec < 90) return 'about 1 minute';
+  if (sec < 3300) return 'about ' + Math.round(sec / 60) + ' minutes';
+  var h = sec / 3600;
+  return h < 1.25 ? 'about 1 hour' : 'about ' + (Math.round(h * 2) / 2) + ' hours';
+}
+function within(sec) {                       // an upper figure for the run screen: "<1 minute", "<8 minutes", "<1.5 hours"
+  var m = Math.ceil(sec / 60);
+  if (m <= 1) return '<1 minute';
+  if (m <= 10) return '<' + m + ' minutes';
+  if (m <= 60) return '<' + Math.ceil(m / 5) * 5 + ' minutes';
+  var h = Math.ceil(m / 30) / 2;
+  return '<' + h + (h === 1 ? ' hour' : ' hours');
+}
+function coresToUse() { if (S.local) return 1; var hc = navigator.hardwareConcurrency || 4; return hc <= 2 ? hc : hc - 1; }
+function lowerFirst(s) { return /^\d/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1); }
+function shortName(s) { return String(s).replace(/^Town of /, '').replace(/^City of /, ''); }
+function sigUp(x) { if (!(x > 0)) return 0; var p = Math.pow(10, Math.floor(Math.log10(x))); return Math.ceil(x / p - 1e-9) * p; }
+function trimNum(x) { return String(parseFloat(x.toPrecision(2))); }
+var ICON = {
+  check: '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#006b9c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>',
+  info: '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#444" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>',
+  warn: '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#8a5a00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2 20h20L12 3z"/><path d="M12 10v5M12 17.5v.5"/></svg>',
+  spin: '<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#006b9c" stroke-width="3" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg>',
+  wait: '<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#666" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg>',
+  done: '<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#006b9c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>'
+};
+
+/* ---------- votes (quotas) ---------- */
+var WORDS = { '1/2': ['Simple majority', 'simple-majority vote', 'Simple majority'], '3/5': ['3/5 supermajority', 'three-fifths vote', 'Three-fifths vote'],
+  '2/3': ['2/3 supermajority', 'two-thirds vote', 'Two-thirds vote'], '3/4': ['3/4 supermajority', 'three-quarters vote', 'Three-quarters vote'] };
+function makeVote(num, den, method) {
+  var key = num + '/' + den, w = WORDS[key] || [key + ' supermajority', key + ' vote', key + ' vote'];
+  var simple = num * 2 === den;
+  return { num: num, den: den, key: key, simple: simple, atLeast: !simple, p: method === 'adaptive' ? num / den : 0.5,
+    tab: w[0], noun: w[1], title: w[2], quotaWord: simple ? 'simple majority' : w[1].replace(' vote', ''),
+    threshold: (simple ? 'Simple majority' : w[2].replace(' vote', '')) + ' threshold' };   // name used on the Calculation page
+}
+function losingMax(W, num, den, atLeast) { var x = (num * W) / den; return atLeast ? Math.ceil(x) - 1 : Math.floor(x); }
+
+/* ---------- state ---------- */
+var S = { step: 1, county: 'Ontario County', rows: [], rowsFor: null, checkMode: false, run: null, results: null, stale: false, sel: 0, local: false, view: 'overview' };
+var engineURL = URL.createObjectURL(new Blob([$('engine').textContent], { type: 'text/javascript' }));
+
+/* ---------- steps ---------- */
+function stepAvailable(k) {
+  if (S.run) return false;                     // during a run the way out is "Stop and go back"
+  if (k === 1) return true;
+  if (k === 2) return S.rowsFor !== null;      // once the towns table has been opened
+  if (k === 4) return !!S.results;
+  return false;                                // "Calculate" is only ever the current step
+}
+function refreshSteps() {
+  Array.prototype.forEach.call($('steps').children, function (li) {
+    var k = +li.getAttribute('data-step'), b = li.querySelector('button'), cur = k === S.step;
+    li.className = cur ? 'current' : '';
+    if (cur) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+    b.disabled = !cur && !stepAvailable(k);
+  });
+}
+function goStep(n, quiet) {
+  S.step = n;
+  for (var i = 1; i <= 4; i++) $('step' + i).hidden = i !== n;
+  refreshSteps();
+  var h = $('step' + n).querySelector('h1');
+  if (quiet) return;
+  window.scrollTo(0, 0);
+  if (h) h.focus({ preventScroll: true });
+}
+function initSteps() {
+  $('steps').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || b.disabled) return;
+    var k = +b.parentNode.getAttribute('data-step');
+    if (k === S.step) return;
+    if (k === 1) { goStep(1); countyChanged(); }
+    else if (k === 2) { if (S.step === 1) toStep2(); else { goStep(2); showEstimates(); } }
+    else if (k === 4) { renderResults(); goStep(4); }
+  });
+}
+function markChanged() { if (S.results) S.stale = true; }
+function say(text) { $('live').textContent = text; }
+
+/* ---------- where the arithmetic runs ----------
+   Normally in background workers, one per vote. Some browsers will not start a worker for a page opened
+   from a file or shown inside another page; then the same engine runs in the page itself, a little at a
+   time. The results are identical either way. */
+function LocalWorker() {
+  var me = this, dead = false;
+  var serve = makeServer(
+    function (m) { setTimeout(function () { if (!dead && me.onmessage) me.onmessage({ data: m }); }, 0); },
+    function (e) { setTimeout(function () { if (!dead && me.onerror) me.onerror({ message: e && e.message ? e.message : String(e) }); }, 0); });
+  this.local = true; this.onmessage = null; this.onerror = null;
+  this.postMessage = function (msg) { setTimeout(function () { if (!dead) serve(msg); }, 0); };
+  this.terminate = function () { dead = true; serve({ type: 'kill' }); };
+}
+function newWorker() {
+  if (!S.local) { try { return new Worker(engineURL); } catch (e) { goLocal(); } }
+  return new LocalWorker();
+}
+function goLocal() { if (S.local) return; S.local = true; showEstimates(); }
+function probeWorkers() {                      // find out at the start, so the time estimates are right
+  var settled = false, w = null;
+  var settle = function (ok) { if (settled) return; settled = true; try { if (w) w.terminate(); } catch (e) {} if (!ok) goLocal(); };
+  try { w = new Worker(engineURL); } catch (e) { return settle(false); }
+  w.onmessage = function () { settle(true); }; w.onerror = function () { settle(false); };
+  w.postMessage({ type: 'ping', id: 0 });
+  setTimeout(function () { settle(false); }, 5000);
+}
+
+/* ---------- time estimates ---------- */
+function stepMs(n, W) { var t = STEP_MS[W] || STEP_MS[100000]; return t[Math.max(2, Math.min(80, n))] / SPEED; }
+function estimate(n, nVotes, W) {
+  // every vote runs at once, one background worker each; with fewer cores than votes they share
+  var eff = Math.min(nVotes, coresToUse()), slow = nVotes > 1 ? nVotes / eff * 1.2 : 1.05, ms = stepMs(n, W);
+  return { usable: USABLE_PER_TOWN * n * ms / 1000 * slow, full: STEPS_PER_TOWN * n * ms / 1000 * slow };
+}
+function boardSize() {
+  var c = COUNTIES[S.county];
+  if (!c) return parseInt($('nsup').value, 10);
+  return S.rowsFor === S.county && S.rows.length ? S.rows.length : c.length;
+}
+function showEstimates() {
+  if (S.step === 1) {
+    var n1 = boardSize(), ok = n1 >= 2 && n1 <= 80, e = ok ? estimate(n1, 4, 100000) : null;
+    $('nsupFact').textContent = COUNTIES[S.county] ? String(n1) : '';
+    $('estTitle').textContent = ok ? 'Time estimate for ' + n1 + ' supervisors' : 'Time estimate';
+    $('estUsable').textContent = e ? about(e.usable) : '—';
+    $('estFull').textContent = e ? about(e.full) : '—';
+    var slowRun = !!e && e.full >= 180;
+    $('estWarn').hidden = !slowRun;
+    if (slowRun) {
+      $('estWarnTitle').textContent = 'A board of ' + n1 + ' takes longer';
+      $('estWarnText').textContent = 'Early stop will be available in ' + about(e.usable) + ' and the full run in ' + about(e.full) + '. Keep this tab open and keep your computer awake during the run.';
+    }
+  }
+  if (S.step === 2) {
+    var n = S.rows.length, v = selectedVotes('adaptive').length || 1, e2 = n >= 2 ? estimate(n, v, totalVotes()) : null;
+    $('calcNote').textContent = S.checkMode || !e2 ? '' : about(e2.full).replace(/^a/, 'A') + ' for this board, with early stop available after ' + about(e2.usable) + '.';
+  }
+}
+
+/* ---------- step 1 ---------- */
+function initStep1() {
+  var sel = $('county');
+  Object.keys(COUNTIES).concat([OTHER]).forEach(function (name) { var o = document.createElement('option'); o.textContent = name; sel.appendChild(o); });
+  sel.value = S.county;
+  sel.addEventListener('change', function () { S.county = sel.value; markChanged(); countyChanged(); });
+  $('nsup').addEventListener('input', function () { $('err1').textContent = ''; showEstimates(); });
+  $('toStep2').addEventListener('click', toStep2);
+  $('infoLink').hidden = !LINKS.infoSheet; $('articleLink').hidden = !LINKS.article;
+  // "More info" always shows: it opens the info sheet once that has an address, and until then jumps to "How it works".
+  // Outside links open in a new tab so nothing typed into the form is lost.
+  var outside = function (el, url) { el.href = url; el.target = '_blank'; el.rel = 'noopener'; };
+  if (LINKS.infoSheet) { outside($('infoLink'), LINKS.infoSheet); outside($('whichLink'), LINKS.infoSheet); }
+  if (LINKS.article) outside($('articleLink'), LINKS.article);
+  $('linkSep').hidden = !(LINKS.infoSheet && LINKS.article); $('moreLinks').hidden = !(LINKS.infoSheet || LINKS.article);
+  countyChanged();
+}
+function countyChanged() {
+  var c = COUNTIES[S.county];
+  $('nsupShown').hidden = !c; $('nsupAsk').hidden = !!c; $('err1').textContent = '';
+  if (c) {
+    $('countyHelp').textContent = 'Ontario and Livingston are available now. The list will grow to cover the 16 New York counties known to use weighted voting for their board of supervisors.';
+    $('nsupHelp').textContent = 'If your board has changed, you can add or remove rows on the next step.';
+  } else {
+    if (S.rowsFor === OTHER && S.rows.length) $('nsup').value = S.rows.length; else if (!$('nsup').value) $('nsup').value = 20;
+    $('countyHelp').textContent = 'You will type in each town’s name and population on the next step, or paste them from a spreadsheet.';
+    $('nsupHelp').textContent = 'One supervisor per row on the next step.';
+  }
+  refreshSteps(); showEstimates();
+}
+function toStep2() {
+  var c = COUNTIES[S.county], n = c ? c.length : parseInt($('nsup').value, 10);
+  if (!c && !(n >= 2 && n <= 80)) { $('err1').textContent = 'Enter a number of supervisors between 2 and 80.'; $('nsup').focus(); return; }
+  $('err1').textContent = '';
+  if (S.rowsFor !== S.county) {
+    S.rows = c ? c.map(function (t) { return { name: t[0], pop: String(t[1]), cur: '' }; }) : [];
+    S.rowsFor = S.county; S.imported = false;
+  }
+  if (!c) {
+    while (S.rows.length < n) S.rows.push({ name: '', pop: '', cur: '' });
+    while (S.rows.length > n && !S.rows[S.rows.length - 1].name && !S.rows[S.rows.length - 1].pop) S.rows.pop();
+  }
+  openStep2();
+}
+function openStep2() {
+  var listed = !!COUNTIES[S.county];
+  $('h1b').textContent = (listed ? S.county : 'Your board') + ': setup';
+  $('resetBtn').hidden = !listed;
+  $('backTo1').textContent = listed ? 'Choose a different county' : 'Change the board';
+  renderRows(); applyCheckMode(); goStep(2);
+  showEstimates();
+}
+
+/* ---------- step 2: towns table ---------- */
+function renderRows() {
+  var body = $('townBody'); body.innerHTML = '';
+  S.rows.forEach(function (r, i) {
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td>' + (i + 1) + '</td>' +
+      '<th scope="row"><input type="text" class="nm" aria-label="Name, row ' + (i + 1) + '" value="' + esc(r.name) + '"></th>' +
+      '<td><input type="text" class="num pp" inputmode="numeric" aria-label="Population, row ' + (i + 1) + '" value="' + esc(r.pop ? fmtMaybe(r.pop) : '') + '"></td>' +
+      '<td class="r sh"></td>' +
+      '<td class="curcol"' + (S.checkMode ? '' : ' hidden') + '><input type="text" class="num cu" inputmode="numeric" aria-label="Current votes, row ' + (i + 1) + '" value="' + esc(r.cur) + '"></td>' +
+      '<td class="r"><button type="button" class="linkbtn rm" aria-label="Remove row ' + (i + 1) + '">Remove</button></td>';
+    tr.querySelector('.nm').addEventListener('input', function (e) { r.name = e.target.value; });
+    tr.querySelector('.pp').addEventListener('input', function (e) { r.pop = e.target.value; e.target.removeAttribute('aria-invalid'); updateShares(); });
+    tr.querySelector('.cu').addEventListener('input', function (e) { r.cur = e.target.value; e.target.removeAttribute('aria-invalid'); updateShares(); });
+    tr.querySelector('.rm').addEventListener('click', function () { S.rows.splice(i, 1); renderRows(); rowsChanged(); });
+    body.appendChild(tr);
+  });
+  updateShares();
+}
+function fmtMaybe(s) { var v = parseCount(s); return isNaN(v) ? s : fmt(v); }
+function updateShares() {
+  var pops = S.rows.map(function (r) { return parseCount(r.pop); }), total = 0, cur = 0;
+  pops.forEach(function (p) { if (p > 0) total += p; });
+  S.rows.forEach(function (r) { var c = parseCount(r.cur); if (c > 0) cur += c; });
+  Array.prototype.forEach.call($('townBody').children, function (tr, i) {
+    tr.querySelector('.sh').textContent = pops[i] > 0 && total > 0 ? pct(pops[i] / total) : '';
+  });
+  $('popTotal').textContent = fmt(total);
+  $('curTotal').textContent = cur ? fmt(cur) : '';
+  $('townCount').textContent = 'Total for ' + S.rows.length + ' supervisors';
+  $('setupLead').textContent = S.imported
+    ? 'The ' + S.rows.length + ' rows below are the ones you imported. Adjust them as needed, then choose the vote quotas needed by your board.'
+    : COUNTIES[S.county]
+      ? 'The ' + S.rows.length + ' rows below are filled in from ' + SOURCES[S.county] + '. Manually adjust populations as needed, then choose the vote quotas needed by your board.'
+      : 'Enter one row for each supervisor, then choose the vote quotas needed by your board.';
+}
+function rowsChanged() { if (!COUNTIES[S.county]) $('nsup').value = S.rows.length; markChanged(); showEstimates(); }
+/* ---------- importing rows from a spreadsheet ---------- */
+function isCount(x) { var t = String(x).trim().replace(/\.0+$/, ''); return /^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(t) && parseCount(t) > 0 && Number.isSafeInteger(parseCount(t)); }
+function toCount(x) { return parseCount(String(x).trim().replace(/\.0+$/, '')); }
+function parsePasted(text) {
+  var lines = text.replace(/^﻿/, '').split(/\r?\n/), first = lines.find(function (x) { return x.trim(); }) || '';
+  var outside = first.replace(/"(?:[^"]|"")*"/g, '');
+  var delimiter = outside.indexOf('\t') >= 0 ? '\t' : outside.indexOf(';') >= 0 ? ';' : outside.indexOf(',') >= 0 ? ',' : '';
+  var rows = [];
+  lines.forEach(function (line, index) {
+    if (!line.trim()) return;
+    var cells = [];
+    if (!delimiter) {                       // "Town of Alpha 1,200": a name, then a number
+      var pair = line.trim().match(/^(.+?)\s+(\d[\d,]*(?:\.0+)?)$/);
+      cells = pair ? [pair[1], pair[2]] : [line.trim()];
+    } else {
+      var field = '', quoted = false, closed = false;
+      for (var i = 0; i < line.length; i++) {
+        var ch = line[i];
+        if (quoted && ch === '"' && line[i + 1] === '"') { field += '"'; i++; }
+        else if (quoted && ch === '"') { quoted = false; closed = true; }
+        else if (!quoted && ch === delimiter) { cells.push(field.trim()); field = ''; closed = false; }
+        else if (!quoted && ch === '"' && !field.trim() && !closed) { quoted = true; field = ''; }
+        else if (!quoted && (ch === '"' || (closed && ch.trim()))) throw Error('Check the quotation marks on line ' + (index + 1) + '.');
+        else field += ch;
+      }
+      if (quoted) throw Error('Check the quotation marks on line ' + (index + 1) + '.');
+      cells.push(field.trim());
+    }
+    rows.push({ cells: cells, line: index + 1 });
+  });
+  return rows;
+}
+function fillMapping(header, entries) {
+  var sample = entries[0] ? entries[0].cells : [], k;
+  var label = function (k) { return 'Column ' + (k + 1) + (header && header[k] ? ': ' + header[k] : (sample[k] ? ' (first value: ' + sample[k] + ')' : '')); };
+  [['nameCol', false], ['popCol', false], ['voteCol', true]].forEach(function (d) {
+    var sel = $(d[0]); sel.innerHTML = '';
+    sel.add(new Option('Choose a column', ''));
+    for (k = 0; k < 3; k++) sel.add(new Option(label(k), String(k)));
+    if (d[1]) sel.add(new Option('None: ignore the other column', 'none'));
+  });
+  // pre-select what the headings and the contents make clear; anything unclear is left for the user
+  var numeric = [0, 1, 2].map(function (k) { return entries.length > 0 && entries.every(function (e) { return isCount(e.cells[k]); }); });
+  var pick = { name: '', pop: '', vote: '' };
+  if (header) header.forEach(function (h, k) {
+    if (/pop/i.test(h)) { if (pick.pop === '') pick.pop = String(k); }
+    else if (/vote|weight/i.test(h)) { if (pick.vote === '') pick.vote = String(k); }
+    else if (/name|town|city|ward|district|municip|supervisor|member/i.test(h)) { if (pick.name === '') pick.name = String(k); }
+  });
+  if (pick.name === '') for (k = 0; k < 3; k++) if (!numeric[k] && String(k) !== pick.pop && String(k) !== pick.vote) { pick.name = String(k); break; }
+  if (pick.name !== '' && pick.pop !== '' && pick.vote === '') {
+    var rest = [0, 1, 2].filter(function (k) { return String(k) !== pick.name && String(k) !== pick.pop; })[0];
+    if (!numeric[rest]) pick.vote = 'none';          // a third column that is not whole numbers cannot be votes
+  }
+  $('nameCol').value = pick.name; $('popCol').value = pick.pop; $('voteCol').value = pick.vote;
+}
+/* mode 'text': the pasted text changed; 'header': the headings box changed; 'map': a column choice changed */
+function previewImport(mode) {
+  var ok = $('pasteOk'), err = $('pasteErr'), summary = $('importSummary'), input, i;
+  ok.disabled = true; err.textContent = ''; summary.textContent = '';
+  var fail = function (text, keepMapping) { if (!keepMapping) $('mapping').hidden = true; err.textContent = text; return null; };
+  try { input = parsePasted($('pasteArea').value); } catch (e) { return fail(e.message); }
+  if (!input.length) { $('mapping').hidden = true; return null; }
+  var width = input[0].cells.length;
+  for (i = 1; i < input.length; i++) if (input[i].cells.length !== width)
+    return fail('Line ' + input[i].line + ' has ' + input[i].cells.length + ' column' + (input[i].cells.length === 1 ? '' : 's') + ' and the first line has ' + width + '. If a number contains a comma, copy the cells straight from the spreadsheet or put quotes around the number.');
+  if (width < 2 || width > 3) return fail('Use two columns (name, population) or three (name, population, current votes). This has ' + width + '.');
+  var hasNumber = function (r) { return r.cells.some(isCount); };
+  if (mode === 'text') $('skipHeader').checked = input.length > 1 && !hasNumber(input[0]) && hasNumber(input[1]);
+  var header = $('skipHeader').checked ? input[0].cells : null, entries = header ? input.slice(1) : input, three = width === 3;
+  $('mapping').hidden = !three;
+  if (three && mode !== 'map') fillMapping(header, entries);
+  var idx = three ? [$('nameCol').value, $('popCol').value, $('voteCol').value] : ['0', '1', 'none'];
+  if (idx.indexOf('') >= 0) { summary.textContent = 'Choose which column holds each item.'; return null; }
+  var used = idx.filter(function (x) { return x !== 'none'; });
+  if (new Set(used).size !== used.length) return fail('Choose a different column for each item.', true);
+  if (entries.length < 2 || entries.length > 80) return fail('Paste between 2 and 80 rows, one for each supervisor.', true);
+  var withVotes = idx[2] !== 'none', rows = [], sumP = 0, sumV = 0;
+  for (i = 0; i < entries.length; i++) {
+    var c = entries[i].cells, name = c[idx[0]], p = c[idx[1]], v = withVotes ? c[idx[2]] : '', where = 'Line ' + entries[i].line;
+    var hint = i === 0 && !header ? ' If the first row is headings, tick the box above.' : '';
+    if (!name) return fail(where + ' has no name.', true);
+    if (!isCount(p)) return fail(where + ': the population “' + p + '” is not a whole number greater than zero.' + hint, true);
+    if (withVotes && !isCount(v)) return fail(where + ': the current votes “' + v + '” is not a whole number greater than zero.' + hint, true);
+    rows.push({ name: name, pop: String(toCount(p)), cur: withVotes ? String(toCount(v)) : '' });
+    sumP += toCount(p); if (withVotes) sumV += toCount(v);
+  }
+  summary.textContent = 'This will replace the table with ' + rows.length + ' supervisors, total population ' + fmt(sumP) +
+    (withVotes ? ', total current votes ' + fmt(sumV) + '. The page will switch to checking those votes.' : '.');
+  ok.disabled = false; return rows;
+}
+function openImport(text) { $('pasteArea').value = text; previewImport('text'); $('pasteDialog').showModal(); }
+function initStep2() {
+  $('backTo1').addEventListener('click', function () { goStep(1); showEstimates(); });
+  $('addRow').addEventListener('click', function () {
+    S.rows.push({ name: '', pop: '', cur: '' }); renderRows(); rowsChanged();
+    var ins = $('townBody').querySelectorAll('.nm'); ins[ins.length - 1].focus();
+  });
+  $('resetBtn').addEventListener('click', function () { S.rowsFor = null; markChanged(); toStep2(); });
+  $('pasteBtn').addEventListener('click', function () { openImport(''); });
+  $('pasteArea').addEventListener('input', function () { previewImport('text'); });
+  $('skipHeader').addEventListener('change', function () { previewImport('header'); });
+  ['nameCol', 'popCol', 'voteCol'].forEach(function (id) { $(id).addEventListener('change', function () { previewImport('map'); }); });
+  $('pasteCancel').addEventListener('click', function () { $('pasteDialog').close(); });
+  $('pasteOk').addEventListener('click', function () {
+    var rows = previewImport('map'); if (!rows) return;
+    S.rows = rows; S.imported = true;
+    if (rows[0].cur) { S.checkMode = true; $('checkMode').checked = true; }
+    renderRows(); applyCheckMode(); rowsChanged(); $('pasteDialog').close();
+  });
+  $('uploadBtn').addEventListener('click', function () { $('fileInput').click(); });
+  $('fileInput').addEventListener('change', function () {
+    var f = $('fileInput').files[0]; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () { openImport(String(rd.result)); $('fileInput').value = ''; };
+    rd.readAsText(f);
+  });
+  $('checkMode').addEventListener('change', function () { S.checkMode = $('checkMode').checked; applyCheckMode(); });
+  $('customOn').addEventListener('change', function () { $('customFrac').hidden = !$('customOn').checked; showEstimates(); });
+  Array.prototype.forEach.call(document.querySelectorAll('.quota, input[name=total]'), function (el) { el.addEventListener('change', function () { rowsChanged(); }); });
+  $('calcBtn').addEventListener('click', onCalculate);
+  ['input', 'change'].forEach(function (type) { $('step2').addEventListener(type, markChanged); });
+  $('townBody').addEventListener('keydown', function (e) {
+    var t = e.target;
+    if (!t.matches || !t.matches('input') || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+    var tr = t.closest('tr'), cls = t.classList.contains('nm') ? '.nm' : t.classList.contains('pp') ? '.pp' : '.cu', go = null;
+    if (e.key === 'Enter' || (!e.shiftKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp'))) {
+      var up = e.key === 'ArrowUp' || (e.key === 'Enter' && e.shiftKey), row = up ? tr.previousElementSibling : tr.nextElementSibling;
+      go = row && row.querySelector(cls);
+    } else if (!e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      // sideways only from the edge of the text, so the keys still move the cursor inside a box
+      var boxes = Array.prototype.filter.call(tr.querySelectorAll('input'), function (x) { return x.offsetParent !== null; }), at = boxes.indexOf(t);
+      var len = t.value.length, atStart = t.selectionStart === 0 && t.selectionEnd === 0, atEnd = t.selectionStart === len && t.selectionEnd === len;
+      if (e.key === 'ArrowLeft' && atStart) go = boxes[at - 1]; else if (e.key === 'ArrowRight' && atEnd) go = boxes[at + 1];
+      if (!go) return;
+    } else return;
+    e.preventDefault();
+    if (go) { go.focus(); go.select(); }
+  });
+}
+function applyCheckMode() {
+  Array.prototype.forEach.call(document.querySelectorAll('.curcol'), function (el) { el.hidden = !S.checkMode; });
+  $('totalField').hidden = S.checkMode; $('advanced').hidden = S.checkMode;
+  $('calcBtn').textContent = S.checkMode ? 'Check these weights' : 'Calculate weights';
+  $('quotaHelp').textContent = S.checkMode ? 'Tick the threshold or thresholds these weights are used for.' : 'You get a separate set of weights for each one you enter.';
+  showEstimates();
+}
+function totalVotes() { var r = document.querySelector('input[name=total]:checked'); return r ? parseInt(r.value, 10) : 100000; }
+function selectedVotes(method) {
+  var out = [];
+  Array.prototype.forEach.call(document.querySelectorAll('.quota'), function (q) { if (q.checked) out.push(makeVote(+q.getAttribute('data-num'), +q.getAttribute('data-den'), method)); });
+  if ($('customOn').checked) {
+    var a = parseInt($('customNum').value, 10), b = parseInt($('customDen').value, 10);
+    if (a > 0 && b > 0) {
+      var g = (function gcd(x, y) { return y ? gcd(y, x % y) : x; })(a, b); a /= g; b /= g;
+      if (a * 2 >= b && a < b && !out.some(function (v) { return v.num === a && v.den === b; })) out.push(makeVote(a, b, method)); else if (!(a * 2 >= b && a < b)) out.bad = true;
+    } else out.bad = true;
+  }
+  return out;
+}
+function onCalculate() {
+  var err = $('err2'); err.textContent = '';
+  var method = document.querySelector('input[name=method]:checked').value, votes = selectedVotes(method);
+  var bad = null, pops = [], curs = [], names = [];
+  Array.prototype.forEach.call($('townBody').children, function (tr, i) {
+    var r = S.rows[i], p = parseCount(r.pop), ppIn = tr.querySelector('.pp'), cuIn = tr.querySelector('.cu');
+    if (!(p > 0)) { ppIn.setAttribute('aria-invalid', 'true'); bad = bad || ppIn; }
+    if (S.checkMode) { var c = parseCount(r.cur); if (!(c > 0)) { cuIn.setAttribute('aria-invalid', 'true'); bad = bad || cuIn; } curs.push(c); }
+    pops.push(p); names.push(r.name.trim() || 'Row ' + (i + 1));
+  });
+  if (S.rows.length < 2) { err.textContent = 'Enter at least two supervisors.'; return; }
+  if (bad) { err.textContent = 'Each row needs a whole number greater than zero. The boxes to fix are outlined in red.'; bad.focus(); return; }
+  if (votes.bad) { err.textContent = 'The other fraction must be at least one half and less than one, for example 4/5.'; $('customNum').focus(); return; }
+  if (!votes.length) { err.textContent = 'Tick at least one voting quota.'; return; }
+  var ref = parseInt($('refnum').value, 10);
+  if (!(ref > 0)) ref = 1000 + Math.floor(Math.random() * 9000);
+  var cfg = { board: COUNTIES[S.county] ? S.county : 'Your board', names: names, pop: pops, method: method, votes: votes, ref: ref,
+    W: S.checkMode ? curs.reduce(function (a, b) { return a + b; }, 0) : totalVotes() };
+  if (S.checkMode) runCheck(cfg, curs); else startRun(cfg);
+}
+
+/* ---------- step 3: the run ---------- */
+function startRun(cfg) {
+  var n = cfg.pop.length, budget = STEPS_PER_TOWN * n;
+  var est = estimate(n, cfg.votes.length, cfg.W);
+  S.run = { cfg: cfg, started: Date.now(), stopping: false, lastDraw: 0, said: 0, est: est, follow: true,
+    jobs: cfg.votes.map(function (v) { return { vote: v, state: 'waiting', step: 0, budget: budget, usableAt: USABLE_PER_TOWN * n, best: null, trace: [], worker: null, result: null, dirty: true }; }) };
+  $('runLead').textContent = 'Keep this tab open. Expected completion ' + within(est.full) + '.';
+  $('entered').innerHTML = [['Board', cfg.board + ', ' + n + ' supervisors, population ' + fmt(cfg.pop.reduce(function (a, b) { return a + b; }, 0))],
+    ['Thresholds', cfg.votes.map(function (v) { return v.simple ? 'Simple majority' : v.key; }).join(', ')],
+    ['Voting model', cfg.method === 'adaptive' ? 'Adaptive' : 'Ordinary'], ['Total vote weight', fmt(cfg.W)], ['Reference number', String(cfg.ref)]]
+    .map(function (d) { return '<div><dt class="caps">' + esc(d[0]) + '</dt><dd>' + esc(d[1]) + '</dd></div>'; }).join('');
+  var pick = $('livePick'); pick.innerHTML = '';
+  S.run.jobs.forEach(function (j, i) { var o = document.createElement('option'); o.value = i; o.textContent = j.vote.threshold; pick.appendChild(o); });
+  $('livePickRow').hidden = S.run.jobs.length < 2;
+  $('useNow').disabled = true;
+  goStep(3); pump(); drawRun(true);
+  window.onbeforeunload = function () { return 'The calculation is still running.'; };
+}
+function pump() {
+  var run = S.run; if (!run || run.stopping) return;
+  run.jobs.forEach(function (job) {
+    if (job.state !== 'waiting') return;
+    job.state = 'working'; job.heard = false;
+    var w = job.worker = newWorker(), v = job.vote, c = run.cfg;
+    w.onmessage = function (ev) { if (job.worker !== w) return; job.heard = true; onRunMessage(run, job, ev.data); };
+    w.onerror = function (e) {
+      if (S.run !== run || job.worker !== w) return;
+      if (!job.heard && !w.local) return restartLocally(run);          // the worker never started
+      runFailed(e.message || 'The calculation stopped unexpectedly.');
+    };
+    w.postMessage({ type: 'run', id: 1, pop: c.pop, W: c.W, num: v.num, den: v.den, atLeast: v.atLeast, p: v.p, slice: w.local ? 20 : 40,
+      seed: ((c.ref * 7919) + v.num * 101 + v.den) >>> 0, budget: job.budget, traceEvery: Math.max(1, Math.round(job.budget / 240)) });
+    if (!w.local) setTimeout(function () { if (S.run === run && job.worker === w && !job.heard) restartLocally(run); }, 5000);
+  });
+  $('localNote').hidden = !S.local;
+}
+function restartLocally(run) {
+  if (S.run !== run) return;
+  stopWorkers(); goLocal();
+  run.jobs.forEach(function (j) { j.state = 'waiting'; j.step = 0; j.best = null; j.trace = []; j.result = null; j.dirty = true; });
+  run.started = Date.now(); run.est = estimate(run.cfg.pop.length, run.jobs.length, run.cfg.W);
+  $('runLead').textContent = 'Keep this tab open. Expected completion ' + within(run.est.full) + '.';
+  pump(); drawRun(true);
+}
+function onRunMessage(run, job, msg) {
+  if (S.run !== run) return;
+  if (msg.trace && msg.trace.length) { Array.prototype.push.apply(job.trace, msg.trace); job.dirty = true; }
+  if (msg.type === 'progress') { job.step = msg.step; job.best = msg.best; }
+  if (msg.type === 'done') {
+    job.step = msg.steps; job.best = msg.disc; job.result = msg; job.state = 'done';
+    job.worker.terminate(); job.worker = null;
+    if (run.jobs.every(function (j) { return j.state === 'done'; })) return finishRun();
+    pump();
+  }
+  drawRun(false);
+}
+function runFailed(text) {
+  stopWorkers(); window.onbeforeunload = null; S.run = null;
+  goStep(2); $('err2').textContent = 'Something went wrong: ' + String(text).replace(/^Uncaught (Error: )?/, '');
+}
+function stopWorkers() { if (S.run) S.run.jobs.forEach(function (j) { if (j.worker) { j.worker.terminate(); j.worker = null; } }); }
+function drawRun(force) {
+  var run = S.run; if (!run) return;
+  var now = Date.now(); if (!force && now - run.lastDraw < 250) return; run.lastDraw = now;
+  var done = 0, total = 0, working = 0, finished = 0, usable = true;
+  run.jobs.forEach(function (j) { done += Math.min(j.step, j.budget); total += j.budget; if (j.state === 'working') working++; if (j.state === 'done') finished++; if (j.step < j.usableAt && j.state !== 'done') usable = false; });
+  var f = total ? done / total : 0, p = Math.floor(f * 100);
+  $('bar').value = p; $('bar').textContent = p + '%'; $('barPct').textContent = p + '%';
+  var V = run.jobs.length;
+  $('barLabel').textContent = run.stopping ? 'Finishing up' : (V === 1 ? 'Progress: ' + lowerFirst(run.jobs[0].vote.threshold) : 'Progress: ' + finished + ' of ' + V + ' thresholds complete');
+  var el = (now - run.started) / 1000;
+  $('timeLeft').textContent = f > 0.03 && f < 1 ? about(el * (1 - f) / f).replace(/^a/, 'A') + ' left' : ' ';
+  $('voteList').innerHTML = run.jobs.map(function (j) {
+    var st = j.state === 'done' ? 'Done' : j.state === 'waiting' ? 'Waiting' : (j.step >= j.usableAt ? 'Working, early stop available' : 'Working now');
+    return '<li class="' + j.state + '">' + (j.state === 'done' ? ICON.done : j.state === 'waiting' ? ICON.wait : ICON.spin) + '<span class="name">' + esc(j.vote.threshold) + '</span><span>' + st + '</span></li>';
+  }).join('');
+  $('useNow').disabled = !usable || run.stopping;
+  var quarter = Math.floor(f * 4);
+  if (quarter > run.said && quarter < 4) { run.said = quarter; say('Calculation ' + quarter * 25 + ' percent complete.'); }
+  if (run.follow) { var cur = -1; run.jobs.forEach(function (j, i) { if (j.state === 'working' && cur < 0) cur = i; }); if (cur >= 0 && +$('livePick').value !== cur) { $('livePick').value = cur; run.jobs[cur].dirty = true; } }
+  var k = +$('livePick').value || 0, job = run.jobs[k];
+  $('mmTitle').textContent = 'Discrepancy so far, ' + lowerFirst(job.vote.threshold);
+  $('mmText').innerHTML = job.best === null ? 'Waiting to start.' : 'Added up over all ' + run.cfg.pop.length + ' towns, voting power differs from population share by <strong>' + trimNum(job.best * 100) + ' percentage points</strong>. This is the lowest total discrepancy found so far.';
+  $('liveTitle').textContent = 'Run in progress: ' + job.vote.quotaWord + ' quota';
+  if (job.dirty || force) { job.dirty = false; $('livePlots').innerHTML = plotsHTML(job.trace, run.cfg, job.budget, job.state !== 'done', true); }
+}
+function finishRun() {
+  var run = S.run; window.onbeforeunload = null;
+  S.results = { mode: 'search', cfg: run.cfg, date: new Date(), items: run.jobs.map(function (j) {
+    return { vote: j.vote, weights: j.result.weights, beta: j.result.beta, steps: j.result.steps, budget: j.budget, early: j.result.early, check: j.result.check, Tf: j.result.Tf, trace: j.trace };
+  }) };
+  S.run = null; S.sel = 0; S.view = 'overview'; S.stale = false; renderResults(); goStep(4); say('Calculation complete. Results are shown.');
+}
+function initStep3() {
+  $('useNow').addEventListener('click', function () {
+    var run = S.run; if (!run) return;
+    run.stopping = true; $('useNow').disabled = true;
+    run.jobs.forEach(function (j) { if (j.worker) j.worker.postMessage({ type: 'stop' }); });
+    drawRun(true);
+  });
+  $('stopBack').addEventListener('click', function () { stopWorkers(); window.onbeforeunload = null; S.run = null; goStep(2); showEstimates(); });
+  $('livePick').addEventListener('change', function () { if (S.run) { S.run.follow = false; S.run.jobs.forEach(function (j) { j.dirty = true; }); drawRun(true); } });
+}
+
+/* ---------- checking weights the board already uses ---------- */
+function runCheck(cfg, weights) {
+  var w = newWorker(), items = [], i = 0, heard = false, over = false;
+  var clean = function (text) { return String(text || 'the check stopped unexpectedly.').replace(/^Uncaught (Error: )?/, ''); };
+  $('calcBtn').disabled = true;
+  w.onerror = function (e) {
+    if (over) return; over = true;
+    try { w.terminate(); } catch (x) {}
+    if (!heard && !w.local) { goLocal(); return runCheck(cfg, weights); }      // the worker never started
+    $('calcBtn').disabled = false; $('err2').textContent = 'Something went wrong: ' + clean(e.message);
+  };
+  w.onmessage = function (ev) {
+    heard = true;
+    if (over || ev.data.type !== 'powers') return;
+    items.push({ vote: cfg.votes[i], weights: weights, beta: ev.data.beta, check: ev.data.check, Tf: ev.data.Tf, trace: null });
+    if (++i < cfg.votes.length) next(); else {
+      over = true; w.terminate(); $('calcBtn').disabled = false;
+      S.results = { mode: 'check', cfg: cfg, date: new Date(), items: items }; S.sel = 0; S.view = 'overview'; S.stale = false; renderResults(); goStep(4);
+    }
+  };
+  function next() { var v = cfg.votes[i]; w.postMessage({ type: 'powers', id: i, weights: weights, W: cfg.W, num: v.num, den: v.den, atLeast: v.atLeast, p: v.p }); }
+  w.postMessage({ type: 'ping', id: -1 });
+  if (!w.local) setTimeout(function () { if (!heard && !over) w.onerror({ message: '' }); }, 5000);
+  next();
+}
+
+/* ---------- step 4: results ---------- */
+function dateText(d) { return d.getDate() + ' ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][d.getMonth()] + ' ' + d.getFullYear(); }
+function analyse(R, it) {
+  var c = R.cfg, n = c.pop.length, T = c.pop.reduce(function (a, b) { return a + b; }, 0), W = c.W, i;
+  var rows = [], maxGap = 0, maxAt = 0, l1 = 0, top = 0;
+  for (i = 0; i < n; i++) {
+    var m = c.pop[i] / T, gap = Math.abs(it.beta[i] - m) * 100;
+    rows.push({ name: c.names[i], pop: c.pop[i], m: m, w: it.weights[i], ws: it.weights[i] / W, b: it.beta[i], gap: gap });
+    l1 += gap; if (gap > maxGap) { maxGap = gap; maxAt = i; } if (it.weights[i] > it.weights[top]) top = i;
+  }
+  var d = Math.max(1, Math.round(Math.log10(W)) - 2), cutoff = Math.pow(10, -d);
+  var block = W - it.Tf, blockers = rows.filter(function (r) { return r.w >= block; });
+  return { rows: rows, T: T, W: W, maxGap: maxGap, maxAt: maxAt, l1: l1, top: top, d: d, cutoff: cutoff, pass: it.Tf + 1, block: block, blockers: blockers };
+}
+function gapText(a, gap) { return gap < a.cutoff ? '<' + a.cutoff.toFixed(a.d) : gap.toFixed(a.d); }
+function pct1(x) { return String(parseFloat((x * 100).toFixed(1))) + '%'; }
+function blockNotes(R, it, a) {        // one note for each town that can block this threshold on its own; usually none
+  var v = it.vote, need = v.simple ? 'at least 50%' : 'more than ' + pct1(1 - v.num / v.den);
+  return a.blockers.map(function (r) {
+    return '<strong>' + esc(r.name) + ' can block at the ' + esc(lowerFirst(v.threshold)) + ' on its own.</strong> Blocking takes ' + need + ' of the vote weight, and ' +
+      (R.mode === 'search' ? 'this run gives ' : 'these weights give ') + esc(shortName(r.name)) + ' ' + pct1(r.ws) + ' against its population share of ' + pct1(r.m) + ' of the county.';
+  });
+}
+function tableHTML(a, cls) {
+  var h = '<table class="' + cls + '"><thead><tr><th scope="col">Town, city or ward</th><th scope="col" class="r">Population</th><th scope="col" class="r">Share of population</th><th scope="col" class="r">Weighted votes</th><th scope="col" class="r">Share of voting power</th><th scope="col" class="r">Discrepancy</th></tr></thead><tbody>';
+  a.rows.forEach(function (r) {
+    h += '<tr><th scope="row">' + esc(r.name) + '</th><td class="r">' + fmt(r.pop) + '</td><td class="r">' + pct(r.m) + '</td><td class="r strong">' + fmt(r.w) + '</td><td class="r">' + pct(r.b) + '</td><td class="r">' + esc(gapText(a, r.gap)) + '%</td></tr>';
+  });
+  return h + '</tbody><tfoot><tr><th scope="row">Total</th><td class="r">' + fmt(a.T) + '</td><td class="r">100%</td><td class="r">' + fmt(a.W) + '</td><td class="r">100%</td><td></td></tr></tfoot></table>';
+}
+function methodName(c) { return c.method === 'adaptive' ? 'adaptive' : 'ordinary'; }
+var RULE = 'Passing rule: a simple majority needs more than half of the total weight, and a supermajority needs at least the stated fraction.';
+function recordLines(R, it, a) {
+  var c = R.cfg, v = it.vote, L = [];
+  if (R.mode === 'search') {
+    L.push('Method: ' + methodName(c) + ' Banzhaf power index, quota ' + v.quotaWord + ', weights add to ' + fmt(c.W) + '. Reference number ' + c.ref + '.' +
+      (it.early ? ' This run was stopped early, after ' + fmt(it.steps) + ' of ' + fmt(it.budget) + ' search steps, so repeating it with the same reference number can give slightly different weights.'
+        : ' Using this data, the run is fully reproducible by other users.'));
+  } else {
+    L.push('Method: ' + methodName(c) + ' Banzhaf power index, quota ' + v.quotaWord + ', applied to the weights you entered, which add to ' + fmt(c.W) + '.');
+  }
+  L.push(RULE + ' At this threshold a measure passes with at least ' + fmt(a.pass) + ' of ' + fmt(a.W) + ' votes.');
+  L.push('Total discrepancy between voting power and population, added over all towns: ' + trimNum(a.l1) + ' percentage points.' +
+    (it.check !== null && it.check < 1e-9 ? ' The voting powers were recomputed by a second, independent method and agreed.' : ' A second calculation was unavailable for this board size and vote total.'));
+  return L;
+}
+var CONTRACT = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#006b9c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-4V6M20 4l-6 6M6 14h4v4M10 14l-6 6"/></svg>';
+var EXPAND = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#006b9c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>';
+var TITLES = { table: 'Vote weight for each supervisor', bars: 'Population vs. weight vs. Banzhaf power', weights: 'Trace plot of vote weight by town', errors: 'Error rates dropping during the run' };
+var MINI_ROWS = 21;                     // rows the small table shows before it offers the full one
+var BAR_LEGEND = '<div class="legend"><span><i class="sw" style="background:#008080"></i>Share of population</span><span><i class="sw" style="background:#DC143C"></i>Share of vote weight</span><span><i class="sw" style="background:#FFBF00;border:1px solid #444"></i>Share of voting power</span></div>';
+function tileHTML(view, cls, body) {
+  return '<div class="tile ' + cls + '" data-view="' + view + '"><h3 class="tilehead"><button type="button" class="tilebtn" data-view="' + view + '" aria-label="' + esc(TITLES[view]) + ': show at full size"><span>' + esc(TITLES[view]) + '</span>' + EXPAND + '</button></h3>' + body + '</div>';
+}
+function miniTableHTML(a) {
+  var n = a.rows.length, show = n > MINI_ROWS ? MINI_ROWS - 1 : n, h = '<table class="minit"><thead><tr><th scope="col">Town, city or ward</th><th scope="col" class="r">Weighted votes</th></tr></thead><tbody>';
+  for (var i = 0; i < show; i++) h += '<tr><th scope="row">' + esc(shortName(a.rows[i].name)) + '</th><td class="r">' + fmt(a.rows[i].w) + '</td></tr>';
+  if (show < n) h += '<tr class="more"><td colspan="2">All ' + n + ' rows</td></tr>';
+  return h + '</tbody></table>';
+}
+function miniBarsSVG(a) {
+  var n = a.rows.length, Wd = 730, H = 160, x0 = 40, x1 = 724, y0 = 6, y1 = 152, mx = 0, i;
+  a.rows.forEach(function (r) { mx = Math.max(mx, r.m, r.ws, r.b); });
+  var step = niceStep(mx * 1.05, 3), ymax = Math.ceil(mx * 1.05 / step - 1e-9) * step, gw = (x1 - x0) / n, bw = Math.max(2, Math.min(9, gw * 0.27));
+  var Y = function (s) { return y1 - (y1 - y0) * s / ymax; };
+  var o = '<svg class="mini" viewBox="0 0 ' + Wd + ' ' + H + '" role="img" aria-label="Small bar chart of each town’s share of population, vote weight and voting power.">';
+  for (var s = 0; s <= ymax + 1e-9; s += step) o += '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(s).toFixed(1) + '" y2="' + Y(s).toFixed(1) + '" stroke="' + (s === 0 ? '#444' : '#ddd') + '" stroke-width="' + (s === 0 ? 1.5 : 1) + '"/><text x="' + (x0 - 6) + '" y="' + (Y(s) + 4).toFixed(1) + '" text-anchor="end" font-size="12" fill="#666" ' + FONT + '>' + trimNum(s * 100) + '%</text>';
+  for (i = 0; i < n; i++) {
+    var r = a.rows[i], bx = x0 + gw * (i + 0.5) - 1.5 * bw - 1;
+    o += '<rect x="' + bx.toFixed(1) + '" y="' + Y(r.m).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (y1 - Y(r.m)).toFixed(1) + '" fill="#008080"/>' +
+      '<rect x="' + (bx + bw + 1).toFixed(1) + '" y="' + Y(r.ws).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (y1 - Y(r.ws)).toFixed(1) + '" fill="#DC143C"/>' +
+      '<rect x="' + (bx + 2 * bw + 2).toFixed(1) + '" y="' + Y(r.b).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (y1 - Y(r.b)).toFixed(1) + '" fill="#FFBF00" stroke="#444" stroke-width="0.7"/>';
+  }
+  return o + '</svg>';
+}
+function miniWeightsSVG(trace, cfg, xmax) {
+  var n = cfg.pop.length, T = cfg.pop.reduce(function (x, y) { return x + y; }, 0), W = cfg.W, Wd = 345, H = 160, x0 = 4, x1 = 341, y0 = 6, y1 = 154, i, k, lo = 0, hi = 0, rel = [];
+  var order = cfg.pop.map(function (p, idx) { return idx; }).sort(function (p, q) { return cfg.pop[p] - cfg.pop[q] || p - q; }), rank = [];
+  order.forEach(function (idx, r) { rank[idx] = n > 1 ? r / (n - 1) : 0; });
+  for (i = 0; i < n; i++) { rel.push([]); var mi = cfg.pop[i] / T; for (k = 0; k < trace.length; k++) { var val = trace[k].w[i] / W / mi - 1; rel[i].push(val); if (val < lo) lo = val; if (val > hi) hi = val; } }
+  var pad = Math.max(hi - lo, 0.02) * 0.06; lo -= pad; hi += pad;
+  var X = function (s) { return x0 + (x1 - x0) * Math.min(1, s / xmax); }, Y = function (val) { return y0 + (y1 - y0) * (hi - val) / (hi - lo); };
+  var o = '<svg class="mini" viewBox="0 0 ' + Wd + ' ' + H + '" role="img" aria-label="Small line chart with one line per town, showing its vote weight relative to its population share as the search runs.">' +
+    '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(0).toFixed(1) + '" y2="' + Y(0).toFixed(1) + '" stroke="#444" stroke-width="1"/>';
+  order.forEach(function (idx) {
+    var pts = ''; for (k = 0; k < trace.length; k++) pts += X(trace[k].step).toFixed(1) + ',' + Y(rel[idx][k]).toFixed(1) + ' ';
+    o += '<polyline points="' + pts + '" fill="none" stroke="' + viridis(rank[idx]) + '" stroke-width="1.4" stroke-linejoin="round"/>';
+  });
+  return o + '</svg>';
+}
+function miniErrorsSVG(trace, xmax) {
+  var Wd = 345, H = 160, x0 = 4, x1 = 341, y0 = 6, y1 = 154, k, lo = Infinity, hi = 0;
+  for (k = 0; k < trace.length; k++) { var c = trace[k].cur * 100, b = trace[k].best * 100; hi = Math.max(hi, c, b); if (b > 0) lo = Math.min(lo, b); }
+  if (!(lo < Infinity)) lo = 1e-4; if (!(hi > 0)) hi = 1;
+  var lmin = Math.log10(lo) - 0.15, lmax = Math.log10(hi) + 0.1; if (lmax <= lmin) lmax = lmin + 1;
+  var X = function (s) { return x0 + (x1 - x0) * Math.min(1, s / xmax); }, Y = function (val) { return y0 + (y1 - y0) * (lmax - Math.log10(Math.max(val, Math.pow(10, lmin)))) / (lmax - lmin); };
+  var pc = '', pb = '';
+  for (k = 0; k < trace.length; k++) { var x = X(trace[k].step).toFixed(1); pc += x + ',' + Y(trace[k].cur * 100).toFixed(1) + ' '; pb += x + ',' + Y(trace[k].best * 100).toFixed(1) + ' '; }
+  return '<svg class="mini" viewBox="0 0 ' + Wd + ' ' + H + '" role="img" aria-label="Small line chart of the total discrepancy between voting power and population as the search runs.">' +
+    '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + y1 + '" y2="' + y1 + '" stroke="#444" stroke-width="1"/>' +
+    '<polyline points="' + pc + '" fill="none" stroke="#9db8cc" stroke-width="1.2"/><polyline points="' + pb + '" fill="none" stroke="#004464" stroke-width="2.4" stroke-linejoin="round"/></svg>';
+}
+function overviewHTML(R, it, a) {
+  var xmax = it.early ? it.steps : it.budget, search = R.mode === 'search' && it.trace && it.trace.length > 1;
+  var h = '<div class="overview' + (search ? '' : ' two') + '">' + tileHTML('table', 't-table', miniTableHTML(a)) + tileHTML('bars', 't-bars', BAR_LEGEND + miniBarsSVG(a));
+  if (search) h += tileHTML('weights', 't-weights', miniWeightsSVG(it.trace, R.cfg, xmax)) + tileHTML('errors', 't-errors', miniErrorsSVG(it.trace, xmax));
+  return h + '</div>';
+}
+function detailHTML(view, R, it, a) {
+  var c = R.cfg, xmax = it.early ? it.steps : it.budget;
+  // the control that goes back sits at the top right of the card, where the tile's expand icon was
+  var top = function (gap) { return '<div class="card"><div class="cardtop" style="margin-bottom:' + gap + 'px"><h2>' + TITLES[view] + '</h2><button type="button" class="linkbtn contract" id="backOverview"><span>Back to overview</span>' + CONTRACT + '</button></div>'; };
+  if (view === 'table') return top(12) + '<div class="scroll">' + tableHTML(a, 't') + '</div></div>';
+  if (view === 'bars') return top(2) + '<p>Three bars for each town, left to right: its share of the population, of the weighted votes, and of the voting power using the Banzhaf power index. The courts have endorsed the goal of making power similar to population shares; the adaptive Banzhaf method is designed to make optimized vote weight similar as well.</p>' +
+    BAR_LEGEND + '<div class="scroll plot">' + barsSVG(a, it.vote) + '</div></div>';
+  if (view === 'weights') return top(2) + '<p style="max-width:48rem">Each colored trace is one town. Starting with population shares, this shows adjustments found by the algorithm over time. Flat lines at the right tell us when the optimization has stabilized.</p>' +
+    scaleHTML() + '<div class="scroll plot">' + weightTraceSVG(it.trace, c, xmax, false) + '</div></div>';
+  return top(2) + '<p style="max-width:48rem">Total discrepancy between voting power and population, in percentage points. Errors shown on log scale. The dark line is the lowest discrepancy found up to each point in time. The pale line shows fluctuations as the search continues.</p>' +
+    '<div class="scroll plot">' + errorTraceSVG(it.trace, xmax, false) + '</div></div>';
+}
+function renderResults() {
+  var R = S.results, c = R.cfg;
+  $('h1d').textContent = R.mode === 'search' ? 'Optimized voting weights' : 'Voting power of the weights you entered';
+  $('resLead').textContent = c.board + ', ' + c.pop.length + ' supervisors. ' + (c.method === 'adaptive' ? 'Adaptive' : 'Ordinary') + ' Banzhaf, ' + fmt(c.W) + ' total weight. Calculated ' + dateText(R.date) + '.';
+  $('tabs').innerHTML = R.items.map(function (it, i) { return '<button type="button" aria-pressed="' + (i === S.sel) + '" data-i="' + i + '">' + esc(it.vote.tab) + '</button>'; }).join('');
+  $('staleNote').hidden = !S.stale;
+  var it = R.items[S.sel], a = analyse(R, it);
+  if ((S.view === 'weights' || S.view === 'errors') && !(R.mode === 'search' && it.trace && it.trace.length > 1)) S.view = 'overview';
+  var h = blockNotes(R, it, a).map(function (m) { return '<div class="warn blocknote" style="margin-top:0">' + m + '</div>'; }).join('');
+  h += S.view === 'overview' ? overviewHTML(R, it, a) : detailHTML(S.view, R, it, a);
+  h += '<div class="records"><h2 class="caps" style="font-family:inherit;margin-bottom:6px">For your records</h2>' + recordLines(R, it, a).map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '</div>';
+  $('resultBody').innerHTML = h;
+  $('resultBody').className = 'stack';
+}
+function initStep4() {
+  $('tabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; S.sel = +b.getAttribute('data-i'); renderResults(); $('tabs').querySelector('[aria-pressed=true]').focus(); });
+  $('resultBody').addEventListener('click', function (e) {
+    if (e.target.closest('#backOverview')) {
+      var was = S.view; S.view = 'overview'; renderResults();
+      var b = $('resultBody').querySelector('.tilebtn[data-view="' + was + '"]'); if (b) b.focus();
+      return;
+    }
+    var tile = e.target.closest('[data-view]'); if (!tile) return;
+    S.view = tile.getAttribute('data-view'); renderResults(); $('backOverview').focus();
+  });
+  $('backTo2').addEventListener('click', function () { goStep(2); showEstimates(); });
+  $('printBtn').addEventListener('click', function () { buildReport(); window.print(); });
+  $('csvBtn').addEventListener('click', downloadCSV);
+}
+function buildReport() {
+  var R = S.results, c = R.cfg;
+  var search = R.mode === 'search', logo = document.querySelector('.site-header img');
+  var methods = LINKS.infoSheet ? ' Methods: <a href="' + esc(LINKS.infoSheet) + '">' + esc(LINKS.infoSheet.replace(/^https?:\/\//, '')) + '</a>' : '';
+  // the two sentences about optimizing and repeating a run apply only when the calculator chose the weights
+  var h = '<div class="rephead">' + (logo ? '<img src="' + logo.src + '" alt="Data and Democracy Lab, The University of Chicago">' : '') + '<span>data-democracy.org</span></div>' +
+    '<h1>' + (search ? 'Weighted voting report' : 'Weighted voting check') + '</h1>' +
+    '<p>This report was generated by the weighted voting calculator released by the Data and Democracy Lab from the University of Chicago.' +
+    (search ? ' Weights are optimized so that the Banzhaf power index (each supervisor\'s share of decisive instances) is proportional to the number of people they represent. A completed run with the same towns, settings and reference number gives the same weights.' : '') + methods + '</p>' +
+    '<p>' + esc($('resLead').textContent) + (search ? ' Reference number ' + c.ref + '.' : '') + '</p><p>' + esc(RULE) + '</p>' +
+    '<p>Voting power is measured with the ' + methodName(c) + ' Banzhaf power index. Discrepancy is the difference between a town’s share of voting power and its share of the population, in percentage points.</p>';
+  R.items.forEach(function (it) {
+    var a = analyse(R, it);
+    h += '<section><h2>' + esc(it.vote.threshold) + '</h2>' + blockNotes(R, it, a).map(function (m) { return '<p>' + m + '</p>'; }).join('') + tableHTML(a, '') +
+      // the convention is stated once at the top of the report; each threshold keeps its own pass number
+      recordLines(R, it, a).map(function (l) { return '<p>' + esc(l.indexOf(RULE) === 0 ? l.slice(RULE.length + 1) : l) + '</p>'; }).join('') + '</section>';
+  });
+  $('report').innerHTML = h;
+}
+function downloadCSV() {
+  var R = S.results, c = R.cfg, q = function (s) { s = String(s); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  var L = [['Threshold', 'Town', 'Population', 'Share of population (%)', 'Weighted votes', 'Share of voting power (%)', 'Discrepancy (%)', 'Votes needed to pass'].join(',')];
+  R.items.forEach(function (it) {
+    var a = analyse(R, it);
+    a.rows.forEach(function (r) { L.push([q(it.vote.threshold), q(r.name), r.pop, (r.m * 100).toFixed(4), r.w, (r.b * 100).toFixed(4), r.gap.toFixed(4), a.pass].join(',')); });
+  });
+  L.push(''); L.push('Board,' + q(c.board)); L.push('Method,' + q(methodName(c) + ' Banzhaf power index')); L.push('Total weight,' + c.W);
+  if (R.mode === 'search') L.push('Reference number,' + c.ref);
+  L.push('Passing rule,' + q(RULE)); L.push('Calculated,' + q(dateText(R.date)));
+  var url = URL.createObjectURL(new Blob(['﻿' + L.join('\r\n')], { type: 'text/csv' })), aEl = document.createElement('a');
+  aEl.href = url; aEl.download = 'weighted-voting-' + c.board.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.csv';
+  document.body.appendChild(aEl); aEl.click(); aEl.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+}
+
+/* ---------- charts ---------- */
+var VIR = [[68, 1, 84], [72, 40, 120], [62, 74, 137], [49, 104, 142], [38, 130, 142], [31, 158, 137], [53, 183, 121], [109, 205, 89], [180, 222, 44], [253, 231, 37]];
+function viridis(t) {
+  var x = Math.max(0, Math.min(1, t)) * (VIR.length - 1), i = Math.min(VIR.length - 2, Math.floor(x)), f = x - i, a = VIR[i], b = VIR[i + 1];
+  return 'rgb(' + Math.round(a[0] + (b[0] - a[0]) * f) + ',' + Math.round(a[1] + (b[1] - a[1]) * f) + ',' + Math.round(a[2] + (b[2] - a[2]) * f) + ')';
+}
+function niceStep(span, target) {
+  var raw = span / target, p = Math.pow(10, Math.floor(Math.log10(raw))), r = raw / p;
+  return (r <= 1 ? 1 : r <= 2 ? 2 : r <= 2.5 ? 2.5 : r <= 5 ? 5 : 10) * p;
+}
+var FONT = 'font-family="Source Sans 3, Source Sans Pro, Arial, sans-serif"';
+function barsSVG(a, v) {
+  var n = a.rows.length, Wd = 1040, x0 = 60, x1 = 1030, y0 = 16, y1 = 280, H = 440, i;
+  var mx = 0; a.rows.forEach(function (r) { mx = Math.max(mx, r.m, r.ws, r.b); });
+  var blockShare = a.block / a.W, showBlock = blockShare <= 2 * mx, top = Math.max(mx, showBlock ? blockShare : 0) * 1.08;
+  var step = niceStep(top, 5), ymax = Math.ceil(top / step - 1e-9) * step;
+  var Y = function (s) { return y1 - (y1 - y0) * s / ymax; }, gw = (x1 - x0) / n, bw = Math.max(3, Math.min(13, gw * 0.27));
+  var o = '<svg viewBox="0 0 ' + Wd + ' ' + H + '" role="img" aria-label="Bar chart of each town’s share of population, vote weight and voting power. The same figures are in the table above.">';
+  for (var s = 0; s <= ymax + 1e-9; s += step) {
+    o += '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(s).toFixed(1) + '" y2="' + Y(s).toFixed(1) + '" stroke="' + (s === 0 ? '#444' : '#ddd') + '" stroke-width="' + (s === 0 ? 2 : 1) + '"/>' +
+      '<text x="' + (x0 - 8) + '" y="' + (Y(s) + 5).toFixed(1) + '" text-anchor="end" font-size="15" fill="#666" ' + FONT + '>' + trimNum(s * 100) + '%</text>';
+  }
+  if (showBlock) o += '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(blockShare).toFixed(1) + '" y2="' + Y(blockShare).toFixed(1) + '" stroke="#444" stroke-width="1.5" stroke-dasharray="6 5"/>' +
+    '<text x="' + (x0 + 8) + '" y="' + (Y(blockShare) - 7).toFixed(1) + '" font-size="15" fill="#444" ' + FONT + '>Share needed to block at the ' + esc(lowerFirst(v.threshold)) + '</text>';
+  for (i = 0; i < n; i++) {
+    var r = a.rows[i], cx = x0 + gw * (i + 0.5), bx = cx - 1.5 * bw - 1;
+    o += '<rect x="' + bx.toFixed(1) + '" y="' + Y(r.m).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (y1 - Y(r.m)).toFixed(1) + '" fill="#008080"/>' +
+      '<rect x="' + (bx + bw + 1).toFixed(1) + '" y="' + Y(r.ws).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (y1 - Y(r.ws)).toFixed(1) + '" fill="#DC143C"/>' +
+      '<rect x="' + (bx + 2 * bw + 2).toFixed(1) + '" y="' + Y(r.b).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (y1 - Y(r.b)).toFixed(1) + '" fill="#FFBF00" stroke="#444" stroke-width="1"/>' +
+      '<text transform="translate(' + (cx + 4).toFixed(1) + ',' + (y1 + 14) + ') rotate(-55)" text-anchor="end" font-size="' + (n > 28 ? 12 : 14) + '" fill="#444" ' + FONT + '>' + esc(shortName(r.name).slice(0, 26)) + '</text>';
+  }
+  return o + '</svg>';
+}
+function scaleHTML(n) {
+  var s = '<div class="scale"><span>Smallest town</span><span class="bar" aria-hidden="true">';
+  for (var i = 0; i < 21; i++) s += '<i style="background:' + viridis(i / 20) + '"></i>';
+  return s + '</span><span>Largest town</span></div>';
+}
+function plotsHTML(trace, cfg, xmax, live, running) {
+  if (!trace || trace.length < 2) return '<p class="muted">Waiting for this threshold to start.</p>';
+  var TEXT_W = running
+    ? ['Vote weight by town', 'Error rates dropping']
+    : ['Trace plot of vote weight by town', 'Error rates dropping during the run'];
+  return '<h3>' + TEXT_W[0] + '</h3><p style="max-width:48rem">Each colored trace is one town. Starting with population shares, this shows adjustments found by the algorithm over time. Flat lines at the right tell us when the optimization has stabilized.</p>' +
+    scaleHTML() + '<div class="scroll plot">' + weightTraceSVG(trace, cfg, xmax, live) + '</div>' +
+    '<h3 style="margin-top:28px">' + TEXT_W[1] + '</h3><p style="max-width:48rem">Total discrepancy between voting power and population, in percentage points. Errors shown on log scale. The dark line is the lowest discrepancy found up to each point in time. The pale line shows fluctuations as the search continues.</p>' +
+    '<div class="scroll plot">' + errorTraceSVG(trace, xmax, live) + '</div>';
+}
+function xAxisLabels(x0, x1, yb, live, xn) {
+  var o = '<text x="' + x0 + '" y="' + yb + '" font-size="15" fill="#666" ' + FONT + '>Start</text>';
+  if (live) o += '<text x="' + xn.toFixed(1) + '" y="' + yb + '" text-anchor="middle" font-size="15" font-weight="bold" fill="#444" ' + FONT + '>Now</text>';
+  return o + '<text x="' + x1 + '" y="' + yb + '" text-anchor="end" font-size="15" fill="#666" ' + FONT + '>End of run</text>';
+}
+function weightTraceSVG(trace, cfg, xmax, live) {
+  var n = cfg.pop.length, T = cfg.pop.reduce(function (a, b) { return a + b; }, 0), W = cfg.W, Wd = 1040, H = 340, x0 = 64, x1 = live ? 1020 : 900, y0 = 14, y1 = 298, i, k;
+  var order = cfg.pop.map(function (p, idx) { return idx; }).sort(function (a, b) { return cfg.pop[a] - cfg.pop[b] || a - b; }), rank = [];
+  order.forEach(function (idx, r) { rank[idx] = n > 1 ? r / (n - 1) : 0; });
+  var lo = 0, hi = 0, rel = [];
+  for (i = 0; i < n; i++) { rel.push([]); var mi = cfg.pop[i] / T; for (k = 0; k < trace.length; k++) { var val = trace[k].w[i] / W / mi - 1; rel[i].push(val); if (val < lo) lo = val; if (val > hi) hi = val; } }
+  var span = Math.max(hi - lo, 0.02), step = niceStep(span, 5), ymin = Math.floor(lo / step - 0.2) * step, ymax = Math.ceil(hi / step + 0.2) * step;
+  var X = function (s) { return x0 + (x1 - x0) * Math.min(1, s / xmax); }, Y = function (val) { return y0 + (y1 - y0) * (ymax - val) / (ymax - ymin); };
+  var o = '<svg viewBox="0 0 ' + Wd + ' ' + H + '" role="img" aria-label="Line chart with one line per town, showing how far its vote weight is above or below a simple population share as the search runs.">';
+  for (var g = ymin; g <= ymax + 1e-9; g += step) {
+    var zero = Math.abs(g) < 1e-9, lab = zero ? '0' : (g > 0 ? '+' : '−') + trimNum(Math.abs(g) * 100) + '%';
+    o += '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(g).toFixed(1) + '" y2="' + Y(g).toFixed(1) + '" stroke="' + (zero ? '#444' : '#ddd') + '" stroke-width="' + (zero ? 1.5 : 1) + '"/>' +
+      '<text x="' + (x0 - 10) + '" y="' + (Y(g) + 5).toFixed(1) + '" text-anchor="end" font-size="15" fill="#666" ' + FONT + '>' + lab + '</text>';
+  }
+  order.forEach(function (idx) {
+    var pts = ''; for (k = 0; k < trace.length; k++) pts += X(trace[k].step).toFixed(1) + ',' + Y(rel[idx][k]).toFixed(1) + ' ';
+    o += '<polyline points="' + pts + '" fill="none" stroke="' + viridis(rank[idx]) + '" stroke-width="2" stroke-linejoin="round"/>';
+  });
+  var xn = X(trace[trace.length - 1].step);
+  if (live) o += '<line x1="' + xn.toFixed(1) + '" x2="' + xn.toFixed(1) + '" y1="' + y0 + '" y2="' + y1 + '" stroke="#444" stroke-width="1.5" stroke-dasharray="5 5"/>';
+  else if (n > 1) {
+    var last = trace.length - 1, hiI = 0, loI = 0;
+    for (i = 1; i < n; i++) { if (rel[i][last] > rel[hiI][last]) hiI = i; if (rel[i][last] < rel[loI][last]) loI = i; }
+    [hiI, loI].forEach(function (idx) { o += '<text x="' + (x1 + 8) + '" y="' + (Y(rel[idx][last]) + 5).toFixed(1) + '" font-size="15" fill="#444" ' + FONT + '>' + esc(shortName(cfg.names[idx]).slice(0, 16)) + '</text>'; });
+  }
+  return o + xAxisLabels(x0, x1, H - 12, live, xn) + '</svg>';
+}
+function errorTraceSVG(trace, xmax, live) {
+  var Wd = 1040, H = 210, x0 = 64, x1 = live ? 1020 : 900, y0 = 12, y1 = 168, k, lo = Infinity, hi = 0;
+  for (k = 0; k < trace.length; k++) { var c = trace[k].cur * 100, b = trace[k].best * 100; hi = Math.max(hi, c, b); if (b > 0) lo = Math.min(lo, b); }
+  if (!(lo < Infinity)) lo = 1e-4; if (!(hi > 0)) hi = 1;
+  var lmin = Math.floor(Math.log10(lo) - 0.05), lmax = Math.ceil(Math.log10(hi) + 0.05); if (lmax <= lmin) lmax = lmin + 1;
+  var X = function (s) { return x0 + (x1 - x0) * Math.min(1, s / xmax); }, Y = function (val) { return y0 + (y1 - y0) * (lmax - Math.log10(Math.max(val, Math.pow(10, lmin)))) / (lmax - lmin); };
+  var o = '<svg viewBox="0 0 ' + Wd + ' ' + H + '" role="img" aria-label="Line chart of the total discrepancy between voting power and population as the search runs, on a log scale.">';
+  for (var e = lmin; e <= lmax; e++) {
+    var val = Math.pow(10, e);
+    o += '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(val).toFixed(1) + '" y2="' + Y(val).toFixed(1) + '" stroke="' + (e === lmin ? '#444' : '#ddd') + '" stroke-width="' + (e === lmin ? 1.5 : 1) + '"/>' +
+      '<text x="' + (x0 - 10) + '" y="' + (Y(val) + 5).toFixed(1) + '" text-anchor="end" font-size="15" fill="#666" ' + FONT + '>' + (e >= 0 ? String(val) : val.toFixed(-e)) + '</text>';
+  }
+  var pc = '', pb = '';
+  for (k = 0; k < trace.length; k++) { var x = X(trace[k].step).toFixed(1); pc += x + ',' + Y(trace[k].cur * 100).toFixed(1) + ' '; pb += x + ',' + Y(trace[k].best * 100).toFixed(1) + ' '; }
+  o += '<polyline points="' + pc + '" fill="none" stroke="#9db8cc" stroke-width="1.5"/><polyline points="' + pb + '" fill="none" stroke="#004464" stroke-width="3" stroke-linejoin="round"/>';
+  var xn = X(trace[trace.length - 1].step);
+  if (live) o += '<line x1="' + xn.toFixed(1) + '" x2="' + xn.toFixed(1) + '" y1="' + y0 + '" y2="' + y1 + '" stroke="#444" stroke-width="1.5" stroke-dasharray="5 5"/>';
+  return o + xAxisLabels(x0, x1, H - 12, live, xn) + '</svg>';
+}
+
+/* ---------- start ---------- */
+initSteps(); initStep1(); initStep2(); initStep3(); initStep4(); goStep(1, true); showEstimates(); probeWorkers();
+window.__wv = { S: S, goLocal: goLocal, setSpeed: function (perTown, usable) { STEPS_PER_TOWN = perTown; USABLE_PER_TOWN = usable; } };
+})();
+
+</script>
+</body>
+</html>
