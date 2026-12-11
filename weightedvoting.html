@@ -676,12 +676,15 @@ function makeServer(post, fail) {
         post({ type: 'ready', id: msg.id });
         var j = job = { cfg: msg, chain: new Chain(msg), stopped: false, killed: false, chunk: 20, pending: [], lastPost: 0, nextTrace: 0 };
         var slice = msg.slice || 40;                // milliseconds of work before giving other tasks a turn
+        // each point keeps both sets of weights: w is where the search is now, b is the best found so far
         var record = function () {
-          j.pending.push({ step: j.chain.step, cur: j.chain.dcur, best: j.chain.bd, w: Array.from(j.chain.cur) });
+          j.lastRec = j.chain.step;
+          j.pending.push({ step: j.chain.step, cur: j.chain.dcur, best: j.chain.bd, w: Array.from(j.chain.cur), b: Array.from(j.chain.best) });
         };
         record(); j.nextTrace = msg.traceEvery;
         var finish = function (early) {
           var ch = j.chain, out = powersFor(ch.best, ch.W, ch.Tf, ch.p);
+          if (j.lastRec !== ch.step) record();        // so the trace ends exactly on the weights reported
           post({ type: 'done', id: msg.id, early: early, steps: ch.step, weights: Array.from(ch.best), beta: out.beta,
             disc: discrepancy(out.beta, ch.m), check: out.check, method: out.method, Tf: ch.Tf, trace: j.pending });
           if (job === j) job = null;
@@ -1387,11 +1390,12 @@ function miniBarsSVG(a) {
   }
   return o + '</svg>';
 }
-function miniWeightsSVG(trace, cfg, xmax) {
+function miniWeightsSVG(trace, cfg, xmax) {       // results overview: best weights so far
+  var best = true;
   var n = cfg.pop.length, T = cfg.pop.reduce(function (x, y) { return x + y; }, 0), W = cfg.W, Wd = 345, H = 160, x0 = 4, x1 = 341, y0 = 6, y1 = 154, i, k, lo = 0, hi = 0, rel = [];
   var order = cfg.pop.map(function (p, idx) { return idx; }).sort(function (p, q) { return cfg.pop[p] - cfg.pop[q] || p - q; }), rank = [];
   order.forEach(function (idx, r) { rank[idx] = n > 1 ? r / (n - 1) : 0; });
-  for (i = 0; i < n; i++) { rel.push([]); var mi = cfg.pop[i] / T; for (k = 0; k < trace.length; k++) { var val = trace[k].w[i] / W / mi - 1; rel[i].push(val); if (val < lo) lo = val; if (val > hi) hi = val; } }
+  for (i = 0; i < n; i++) { rel.push([]); var mi = cfg.pop[i] / T; for (k = 0; k < trace.length; k++) { var val = (best ? trace[k].b || trace[k].w : trace[k].w)[i] / W / mi - 1; rel[i].push(val); if (val < lo) lo = val; if (val > hi) hi = val; } }
   var pad = Math.max(hi - lo, 0.02) * 0.06; lo -= pad; hi += pad;
   var X = function (s) { return x0 + (x1 - x0) * Math.min(1, s / xmax); }, Y = function (val) { return y0 + (y1 - y0) * (hi - val) / (hi - lo); };
   var o = '<svg class="mini" viewBox="0 0 ' + Wd + ' ' + H + '" role="img" aria-label="Small line chart with one line per town, showing its vote weight relative to its population share as the search runs.">' +
@@ -1428,7 +1432,7 @@ function detailHTML(view, R, it, a) {
   if (view === 'bars') return top(2) + '<p>Three bars for each town, left to right: its share of the population, of the weighted votes, and of the voting power using the Banzhaf power index. The courts have endorsed the goal of making power similar to population shares; the adaptive Banzhaf method is designed to make optimized vote weight similar as well.</p>' +
     BAR_LEGEND + '<div class="scroll plot">' + barsSVG(a, it.vote) + '</div></div>';
   if (view === 'weights') return top(2) + '<p style="max-width:48rem">Each colored trace is one town. Starting with population shares, this shows adjustments found by the algorithm over time. Flat lines at the right tell us when the optimization has stabilized.</p>' +
-    scaleHTML() + '<div class="scroll plot">' + weightTraceSVG(it.trace, c, xmax, false) + '</div></div>';
+    scaleHTML() + '<div class="scroll plot">' + weightTraceSVG(it.trace, c, xmax, false, true) + '</div></div>';
   return top(2) + '<p style="max-width:48rem">Total discrepancy between voting power and population, in percentage points. Errors shown on log scale. The dark line is the lowest discrepancy found up to each point in time. The pale line shows fluctuations as the search continues.</p>' +
     '<div class="scroll plot">' + errorTraceSVG(it.trace, xmax, false) + '</div></div>';
 }
@@ -1548,12 +1552,12 @@ function xAxisLabels(x0, x1, yb, live, xn) {
   if (live) o += '<text x="' + xn.toFixed(1) + '" y="' + yb + '" text-anchor="middle" font-size="15" font-weight="bold" fill="#444" ' + FONT + '>Now</text>';
   return o + '<text x="' + x1 + '" y="' + yb + '" text-anchor="end" font-size="15" fill="#666" ' + FONT + '>End of run</text>';
 }
-function weightTraceSVG(trace, cfg, xmax, live) {
+function weightTraceSVG(trace, cfg, xmax, live, best) {   // best: draw the best weights so far instead of the search's current position
   var n = cfg.pop.length, T = cfg.pop.reduce(function (a, b) { return a + b; }, 0), W = cfg.W, Wd = 1040, H = 340, x0 = 64, x1 = live ? 1020 : 900, y0 = 14, y1 = 298, i, k;
   var order = cfg.pop.map(function (p, idx) { return idx; }).sort(function (a, b) { return cfg.pop[a] - cfg.pop[b] || a - b; }), rank = [];
   order.forEach(function (idx, r) { rank[idx] = n > 1 ? r / (n - 1) : 0; });
   var lo = 0, hi = 0, rel = [];
-  for (i = 0; i < n; i++) { rel.push([]); var mi = cfg.pop[i] / T; for (k = 0; k < trace.length; k++) { var val = trace[k].w[i] / W / mi - 1; rel[i].push(val); if (val < lo) lo = val; if (val > hi) hi = val; } }
+  for (i = 0; i < n; i++) { rel.push([]); var mi = cfg.pop[i] / T; for (k = 0; k < trace.length; k++) { var val = (best ? trace[k].b || trace[k].w : trace[k].w)[i] / W / mi - 1; rel[i].push(val); if (val < lo) lo = val; if (val > hi) hi = val; } }
   var span = Math.max(hi - lo, 0.02), step = niceStep(span, 5), ymin = Math.floor(lo / step - 0.2) * step, ymax = Math.ceil(hi / step + 0.2) * step;
   var X = function (s) { return x0 + (x1 - x0) * Math.min(1, s / xmax); }, Y = function (val) { return y0 + (y1 - y0) * (ymax - val) / (ymax - ymin); };
   var o = '<svg viewBox="0 0 ' + Wd + ' ' + H + '" role="img" aria-label="Line chart with one line per town, showing how far its vote weight is above or below a simple population share as the search runs.">';
